@@ -1,6 +1,6 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
+import { UserButton, useUser } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { Logo } from "@/components/Logo";
 import { SignInSlot } from "@/components/SignInSlot";
 import { Loading } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
+import { avatarFor } from "@/lib/avatar";
 
 // Creates the Convex user row on first visit, then renders the page. Queries
 // before that would fail with "Sign in required" because there is no row yet.
@@ -67,6 +68,26 @@ function Nav() {
   );
 }
 
+// Clerk's account menu. Without an uploaded photo it shows a DiceBear face, seeded by
+// the user's Clerk id, in both the button and the menu's header.
+function AccountButton() {
+  const { user } = useUser();
+  if (!user || user.hasImage) return <UserButton />;
+  const face = { backgroundImage: `url("${avatarFor(user.id)}")`, backgroundSize: "cover" };
+  return (
+    <UserButton
+      appearance={{
+        elements: {
+          avatarBox: face,
+          avatarImage: { opacity: 0 },
+          userPreviewAvatarBox: face,
+          userPreviewAvatarImage: { opacity: 0 },
+        },
+      }}
+    />
+  );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
@@ -79,7 +100,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <Nav />
             </Authenticated>
           </div>
-          <UserButton />
+          <AccountButton />
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 py-10 sm:py-14">

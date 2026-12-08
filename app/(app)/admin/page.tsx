@@ -1,8 +1,11 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { toast } from "sonner";
 import { RequestCard } from "@/components/RequestCard";
-import { Button, Card, CategoryTag, Empty, ErrorText, Loading, PageTitle, timeAgo, useAction } from "@/components/ui";
+import { Button, Card, CategoryTag, Empty, Loading, PageTitle, timeAgo, useAction } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -18,7 +21,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Users() {
   const users = useQuery(api.users.listForAdmin);
   const setTrusted = useMutation(api.users.setTrustedLender);
-  const { busy, error, run } = useAction();
+  const { busy, run } = useAction();
   if (!users) return <Loading />;
   return (
     <Card className="divide-y divide-stone-100 p-0">
@@ -34,13 +37,15 @@ function Users() {
               type="checkbox"
               checked={u.trustedLender}
               disabled={busy}
-              onChange={(e) => run(() => setTrusted({ userId: u._id, trusted: e.target.checked }))}
+              onChange={(e) => run(
+                  () => setTrusted({ userId: u._id, trusted: e.target.checked }),
+                  e.target.checked ? `${u.name} is now a Trusted Lender` : `${u.name} is no longer a Trusted Lender`,
+                )}
             />
             Trusted Lender
           </label>
         </div>
       ))}
-      <ErrorText error={error} />
     </Card>
   );
 }
@@ -48,11 +53,11 @@ function Users() {
 function Listings() {
   const tools = useQuery(api.tools.listForAdmin);
   const remove = useMutation(api.tools.remove);
-  const { busy, error, run } = useAction();
+  const { busy, run } = useAction();
   if (!tools) return <Loading />;
   if (tools.length === 0) return <Empty>No listings.</Empty>;
   const removeTool = (id: Id<"tools">, name: string) => {
-    if (confirm(`Remove "${name}" for everyone?`)) void run(() => remove({ toolId: id }));
+    if (confirm(`Remove "${name}" for everyone?`)) void run(() => remove({ toolId: id }), `${name} removed for everyone`);
   };
   return (
     <Card className="divide-y divide-stone-100 p-0">
@@ -69,7 +74,6 @@ function Listings() {
           )}
         </div>
       ))}
-      <ErrorText error={error} />
     </Card>
   );
 }
@@ -106,9 +110,16 @@ function Loans() {
 
 export default function AdminPage() {
   const me = useQuery(api.users.me);
-  if (me === undefined) return <Loading />;
-  // UX only. Every admin query and mutation checks the role again in Convex.
-  if (me?.role !== "admin") return <Empty>This page is for admins.</Empty>;
+  const router = useRouter();
+  const denied = me !== undefined && me?.role !== "admin";
+  // A non-admin is sent back to All tools with a toast saying why. This is only the UX:
+  // the lock is in Convex, where every admin query and mutation checks the role itself.
+  useEffect(() => {
+    if (!denied) return;
+    toast.error("You're not authorised to view the Admin page.", { id: "admin-denied" });
+    router.replace("/tools");
+  }, [denied, router]);
+  if (me === undefined || denied) return <Loading />;
   return (
     <>
       <PageTitle title="Admin" />

@@ -2,6 +2,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Host_Grotesk, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
+import { Toaster } from "sonner";
 import { AuthModal } from "@/components/AuthModal";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
 import "./globals.css";
@@ -46,6 +47,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Suspense>
               <AuthModal />
             </Suspense>
+            <Toaster
+              position="top-right"
+              richColors
+              toastOptions={{ style: { fontFamily: "var(--font-host), system-ui, sans-serif", borderRadius: "0.75rem" } }}
+            />
           </ConvexClientProvider>
         </ClerkProvider>
       </body>

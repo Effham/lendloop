@@ -8,7 +8,6 @@ import {
   Card,
   CategoryTag,
   Empty,
-  ErrorText,
   formatDate,
   Loading,
   PageTitle,
@@ -23,7 +22,7 @@ function ListingCard({ t }: { t: Listing }) {
   const update = useMutation(api.tools.update);
   const remove = useMutation(api.tools.remove);
   const [editing, setEditing] = useState(false);
-  const { busy, error, run } = useAction();
+  const { busy, run } = useAction();
 
   if (editing) {
     return (
@@ -65,13 +64,12 @@ function ListingCard({ t }: { t: Listing }) {
           disabled={busy}
           onClick={() => {
             if (confirm(`Remove "${t.name}"? Pending requests for it will be cancelled.`)) {
-              void run(() => remove({ toolId: t._id }));
+              void run(() => remove({ toolId: t._id }), `${t.name} removed`);
             }
           }}
         >
           Remove
         </Button>
-        <ErrorText error={error} />
       </div>
     </Card>
   );

@@ -3,15 +3,16 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { firstName, requireAdmin, requireUser, todayUTC } from "./lib/auth";
+import { fieldError } from "./lib/errors";
 import { categoryValidator, conditionValidator } from "./schema";
 
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 500;
 
-function cleanText(value: string, max: number, field: string): string {
+function cleanText(value: string, max: number, label: string, field: string): string {
   const trimmed = value.trim();
-  if (!trimmed) throw new ConvexError(`${field} is required`);
-  if (trimmed.length > max) throw new ConvexError(`${field} must be ${max} characters or fewer`);
+  if (!trimmed) throw fieldError(field, `${label} is required`);
+  if (trimmed.length > max) throw fieldError(field, `${label} must be ${max} characters or fewer`);
   return trimmed;
 }
 
@@ -112,10 +113,10 @@ export const create = mutation({
     const viewer = await requireUser(ctx);
     return await ctx.db.insert("tools", {
       ownerId: viewer._id,
-      name: cleanText(args.name, MAX_NAME, "Name"),
+      name: cleanText(args.name, MAX_NAME, "Name", "name"),
       category: args.category,
       condition: args.condition,
-      description: cleanText(args.description, MAX_DESCRIPTION, "Description"),
+      description: cleanText(args.description, MAX_DESCRIPTION, "Description", "description"),
     });
   },
 });
@@ -129,10 +130,10 @@ export const update = mutation({
     if (!tool || tool.removedAt !== undefined) throw new ConvexError("Listing not found");
     if (tool.ownerId !== viewer._id) throw new ConvexError("You can only edit your own listings");
     await ctx.db.patch(toolId, {
-      name: cleanText(args.name, MAX_NAME, "Name"),
+      name: cleanText(args.name, MAX_NAME, "Name", "name"),
       category: args.category,
       condition: args.condition,
-      description: cleanText(args.description, MAX_DESCRIPTION, "Description"),
+      description: cleanText(args.description, MAX_DESCRIPTION, "Description", "description"),
     });
   },
 });

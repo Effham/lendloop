@@ -52,6 +52,7 @@ async function requestToBorrow(page: Page, name: string, from: number, until: nu
   await dialog.getByLabel("Until").fill(day(until));
   await dialog.getByRole("button", { name: "Send request" }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Request sent. The lender will be notified.")).toBeVisible();
 }
 
 test("lender approves a request, both see the loan with contact details, lender marks it returned", async ({ browser }) => {
@@ -67,6 +68,7 @@ test("lender approves a request, both see the loan with contact details, lender 
   await expect(incoming).toContainText(`requested by ${ADMIN.first}`);
   await expect(incoming).not.toContainText(ADMIN.email); // no contact details before approval
   await incoming.getByRole("button", { name: "Approve" }).click();
+  await expect(lender.getByText(/Approved\. You can now see each other/)).toBeVisible();
   const loan = card(lender, tool, "Mark as returned");
   await expect(loan).toContainText("On loan");
   await expect(loan).toContainText(`Contact: ${ADMIN.email}`);
@@ -161,12 +163,13 @@ test("admin removes another neighbour's listing, sees every loan and the automat
   await expect(user.getByRole("heading", { name: tool, exact: true })).toHaveCount(0);
 });
 
-test("a regular user has no Admin tab and the admin page refuses them", async ({ browser }) => {
+test("a regular user has no Admin tab and is sent back from /admin with a message", async ({ browser }) => {
   const user = await as(browser, USER.state);
   await user.goto("/tools");
   await expect(user.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "All tools" })).toBeVisible();
   await expect(user.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" })).toHaveCount(0);
   await user.goto("/admin");
-  await expect(user.getByText("This page is for admins.")).toBeVisible();
+  await expect(user).toHaveURL(/\/tools$/);
+  await expect(user.getByText("You're not authorised to view the Admin page.")).toBeVisible();
   await expect(user.getByRole("heading", { name: "All listings" })).toHaveCount(0);
 });

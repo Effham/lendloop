@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { firstName, requireAdmin, requireUser, todayUTC } from "./lib/auth";
+import { fieldError } from "./lib/errors";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_LOAN_DAYS = 30;
@@ -58,12 +59,12 @@ export const create = mutation({
     if (tool.ownerId === viewer._id) throw new ConvexError("You cannot borrow your own tool");
 
     if (!isDay(startDate) || !isDay(endDate)) {
-      throw new ConvexError("Dates must be YYYY-MM-DD");
+      throw fieldError(isDay(startDate) ? "endDate" : "startDate", "Dates must be YYYY-MM-DD");
     }
-    if (startDate < todayUTC()) throw new ConvexError("Start date cannot be in the past");
-    if (endDate < startDate) throw new ConvexError("End date must be on or after the start date");
+    if (startDate < todayUTC()) throw fieldError("startDate", "Start date cannot be in the past");
+    if (endDate < startDate) throw fieldError("endDate", "End date must be on or after the start date");
     if (daysBetween(startDate, endDate) + 1 > MAX_LOAN_DAYS) {
-      throw new ConvexError(`Loans are limited to ${MAX_LOAN_DAYS} days`);
+      throw fieldError("endDate", `Loans are limited to ${MAX_LOAN_DAYS} days`);
     }
 
     const range = { startDate, endDate };
@@ -80,7 +81,7 @@ export const create = mutation({
 
     const trimmed = message?.trim() || undefined;
     if (trimmed && trimmed.length > MAX_MESSAGE) {
-      throw new ConvexError(`Note must be ${MAX_MESSAGE} characters or fewer`);
+      throw fieldError("message", `Note must be ${MAX_MESSAGE} characters or fewer`);
     }
     const requestId = await ctx.db.insert("requests", {
       toolId,

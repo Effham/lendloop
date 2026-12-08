@@ -114,3 +114,17 @@ test("list a tool, edit it, then remove it", async ({ page }) => {
   await card(page, name, "Remove").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("heading", { name })).toHaveCount(0);
 });
+
+test("the server's validation message shows under the field it is about", async ({ page }) => {
+  await page.goto("/listings");
+  await page.getByRole("button", { name: "List a tool" }).click();
+  // Spaces pass the browser's `required` check, so only the server can reject this name.
+  await page.getByLabel("Name").fill("   ");
+  await page.getByLabel("Short description").fill("Rejected by the server.");
+  await page.getByRole("button", { name: "List tool" }).click();
+  const name = page.getByLabel("Name");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#name-error")).toHaveText("Name is required");
+  await name.fill("x");
+  await expect(page.locator("#name-error")).toHaveCount(0); // editing clears it
+});

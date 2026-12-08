@@ -10,8 +10,10 @@ import {
   CategoryTag,
   type Category,
   Empty,
-  ErrorText,
+  FieldError,
+  fieldClass,
   formatDate,
+  invalid,
   Loading,
   PageTitle,
   ToolForm,
@@ -86,8 +88,8 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
   const [startDate, setStart] = useState(today(1));
   const [endDate, setEnd] = useState(today(3));
   const [message, setMessage] = useState("");
-  const { busy, error, run } = useAction();
-  const field = "min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
+  const { busy, errors, clear, run } = useAction();
+  const field = fieldClass;
   return (
     <form
       className="mt-5 space-y-3"
@@ -101,6 +103,7 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
               endDate,
               message: message || undefined,
             }),
+            "Request sent. The lender will be notified.",
           )
         )
           onSent();
@@ -114,9 +117,14 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
             className={`${field} mt-1 block w-full min-w-0`}
             min={today()}
             value={startDate}
-            onChange={(e) => setStart(e.target.value)}
+            onChange={(e) => {
+              setStart(e.target.value);
+              clear("startDate");
+            }}
             required
+            {...invalid(errors, "startDate")}
           />
+          <FieldError field="startDate" errors={errors} />
         </label>
         <label className="min-w-0 text-xs text-stone-600">
           Until
@@ -125,18 +133,31 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
             className={`${field} mt-1 block w-full min-w-0`}
             min={startDate}
             value={endDate}
-            onChange={(e) => setEnd(e.target.value)}
+            onChange={(e) => {
+              setEnd(e.target.value);
+              clear("endDate");
+            }}
             required
+            {...invalid(errors, "endDate")}
           />
+          <FieldError field="endDate" errors={errors} />
         </label>
       </div>
-      <input
-        className={`${field} block w-full min-w-0`}
-        maxLength={300}
-        placeholder="Optional note to the lender"
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-      />
+      <div>
+        <input
+          className={`${field} block w-full min-w-0`}
+          maxLength={300}
+          placeholder="Optional note to the lender"
+          aria-label="Note to the lender"
+          value={message}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            clear("message");
+          }}
+          {...invalid(errors, "message")}
+        />
+        <FieldError field="message" errors={errors} />
+      </div>
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={busy} className="flex-1">
           Send request
@@ -145,7 +166,6 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
           Cancel
         </Button>
       </div>
-      <ErrorText error={error} />
     </form>
   );
 }

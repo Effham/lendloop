@@ -3,35 +3,69 @@
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
 import { CATEGORIES, CONDITIONS } from "@/convex/lib/constants";
+import { toast } from "sonner";
 
 export type Category = (typeof CATEGORIES)[number];
 export type Condition = (typeof CONDITIONS)[number];
 export { CATEGORIES, CONDITIONS };
 
+// Convex errors carry either a plain message or { field, message } (convex/lib/errors.ts).
 export function errorMessage(e: unknown): string {
-  if (e instanceof ConvexError) return String(e.data);
-  return "Something went wrong. Please try again.";
+  if (!(e instanceof ConvexError)) return "Something went wrong. Please try again.";
+  return typeof e.data === "object" && e.data?.message ? String(e.data.message) : String(e.data);
 }
 
-// Wraps a mutation call with a busy flag and a readable error.
+function errorField(e: unknown): string | null {
+  return e instanceof ConvexError && typeof e.data === "object" && e.data?.field ? String(e.data.field) : null;
+}
+
+// Runs a Convex call with a busy flag. Success shows a green toast when `done` is given.
+// A server validation error for one field lands in `errors[field]`, shown under that field;
+// any other error is a red toast.
 export function useAction() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function run(fn: () => Promise<unknown>) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  async function run(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
-    setError(null);
+    setErrors({});
     try {
       await fn();
+      if (done) toast.success(done);
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      const field = errorField(e);
+      if (field) setErrors({ [field]: errorMessage(e) });
+      else toast.error(errorMessage(e));
       return false;
     } finally {
       setBusy(false);
     }
   }
-  return { busy, error, run };
+  // Editing a field clears its error.
+  const clear = (field: string) => errors[field] && setErrors({});
+  return { busy, errors, clear, run };
 }
+
+// Props for an input that can show a server error: red border, and the message read out with it.
+export function invalid(errors: Record<string, string>, field: string) {
+  return errors[field] ? { "aria-invalid": true, "aria-describedby": `${field}-error` } : {};
+}
+
+export function FieldError({ field, errors }: { field: string; errors: Record<string, string> }) {
+  if (!errors[field]) return null;
+  return (
+    <p id={`${field}-error`} role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600">
+      <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 shrink-0 fill-current">
+        <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm-.75 3.5h1.5v4.5h-1.5V4.5Zm0 5.75h1.5v1.5h-1.5v-1.5Z" />
+      </svg>
+      {errors[field]}
+    </p>
+  );
+}
+
+// Shared look for text fields; turns red while the server has rejected the value.
+export const fieldClass =
+  "min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm aria-invalid:border-red-500 aria-invalid:ring-2 aria-invalid:ring-red-100"
 
 export function timeAgo(ms: number, now = Date.now()): string {
   const s = Math.round((now - ms) / 1000);
@@ -91,15 +125,6 @@ export function TrustedBadge({ className = "" }: { className?: string }) {
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl bg-stone-100 p-5 ${className}`}>{children}</div>;
-}
-
-export function ErrorText({ error }: { error: string | null }) {
-  if (!error) return null;
-  return (
-    <p role="alert" className="text-sm text-red-700">
-      {error}
-    </p>
-  );
 }
 
 // Empty states get a toolbox drawing and an optional heading, so a blank page still feels alive.
@@ -211,14 +236,14 @@ export function ToolForm({
   const [v, setV] = useState<ToolInput>(
     initial ?? { name: "", category: "power tools", condition: "good", description: "" },
   );
-  const { busy, error, run } = useAction();
-  const field = "mt-1 min-h-10 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
+  const { busy, errors, clear, run } = useAction();
+  const field = `mt-1 w-full ${fieldClass}`;
   return (
     <form
       className="grid gap-3 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run(() => onSubmit(v)) && !initial) {
+        if ((await run(() => onSubmit(v), initial ? "Changes saved" : `${v.name} is listed`)) && !initial) {
           setV({ name: "", category: v.category, condition: "good", description: "" });
         }
       }}
@@ -230,9 +255,14 @@ export function ToolForm({
           required
           maxLength={80}
           value={v.name}
-          onChange={(e) => setV({ ...v, name: e.target.value })}
+          onChange={(e) => {
+            setV({ ...v, name: e.target.value });
+            clear("name");
+          }}
           placeholder="Cordless drill"
+          {...invalid(errors, "name")}
         />
+        <FieldError field="name" errors={errors} />
       </label>
       <label className="text-sm">
         Category
@@ -270,9 +300,14 @@ export function ToolForm({
           maxLength={500}
           rows={2}
           value={v.description}
-          onChange={(e) => setV({ ...v, description: e.target.value })}
+          onChange={(e) => {
+            setV({ ...v, description: e.target.value });
+            clear("description");
+          }}
           placeholder="What's included, anything a borrower should know"
+          {...invalid(errors, "description")}
         />
+        <FieldError field="description" errors={errors} />
       </label>
       <div className="flex items-center gap-2 sm:col-span-2">
         <Button type="submit" disabled={busy}>
@@ -283,7 +318,6 @@ export function ToolForm({
             Cancel
           </Button>
         )}
-        <ErrorText error={error} />
       </div>
     </form>
   );
