@@ -4,13 +4,9 @@ import { SignIn, SignUp } from "@clerk/nextjs";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { safeNext } from "@/lib/safe-next";
 
-export type AuthMode = "sign-in" | "sign-up";
-
-// Where to land after auth. Only same-site paths, so `?next=` can't send users off-site.
-export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/tools";
-}
+type AuthMode = "sign-in" | "sign-up";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 

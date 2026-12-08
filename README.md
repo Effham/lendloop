@@ -108,7 +108,7 @@ Use the email you signed in with. Both are internal functions: they can be run f
 ### Running checks
 
 ```bash
-npm test         # access rules, HTTP endpoints and HMAC (vitest + convex-test)
+npm test         # access rules, HTTP endpoints, HMAC and the sign-in redirect (vitest + convex-test)
 npm run lint
 npx tsc --noEmit
 ```
@@ -166,7 +166,8 @@ Real values live only in `.env.local`, `.env` and the Convex deployment, all out
 ```
 app/page.tsx                public landing page
 app/(app)/…                 signed-in pages: tools, listings, requests, incoming, admin
-components/                 UI pieces shared by those pages
+components/                 UI pieces shared by those pages, incl. the sign-in modal
+lib/safe-next.ts            post-sign-in redirect check (same-site paths only)
 proxy.ts                    Clerk route protection (UX only, see below)
 convex/lib/auth.ts          getViewer / requireUser / requireAdmin
 convex/lib/hmac.ts          sign / verify, shared by both directions
@@ -177,7 +178,7 @@ convex/notify.ts            outbound webhook with retries
 convex/http.ts              inbound endpoints for n8n
 convex/automation.ts        idempotent write-backs, overdue query, replay store
 convex/seed.ts              demo data
-convex/*.test.ts            tests
+convex/*.test.ts, lib/*.test.ts   tests
 n8n/workflows/*.json        exported workflows
 docker-compose.yml          n8n, workflow import, optional tunnel
 ```
@@ -275,9 +276,10 @@ X-LendLoop-Signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>
 
 ## Tests
 
-`npm test` runs 21 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
+`npm test` runs 24 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
 
 - `convex/access.test.ts`: anonymous users get name and category only and cannot write; only owners edit; only owners or admins remove; only the lender approves, declines or marks returned; only the borrower withdraws; no self-borrowing or double-booking; users see only their own requests; admin-only queries and mutations reject users; contact email appears only on an approved loan; the HTTP endpoints reject unsigned, wrongly signed and replayed calls; reminder write-backs are idempotent and stop the loan being listed again that day; unknown request ids are rejected.
 - `convex/hmac.test.ts`: the signature matches a plain Node `crypto` HMAC (what the n8n Code nodes compute); tampered bodies, wrong secrets, mismatched and stale timestamps, and missing secrets or headers all fail.
+- `lib/safe-next.test.ts`: the `?next=` redirect after sign-in keeps same-site paths and refuses anything a browser would treat as another site (`https://…`, `//host`, `/\host`).
 
 Both workflows were also run against n8n 3.6.0 in Docker with a local Convex backend: signed notification delivery and write-back, the overdue run and its same-day re-run, the error workflow reporting a failed run, and Convex's retry and give-up path with n8n stopped.
