@@ -14,6 +14,7 @@ import {
   ToolForm,
   useAction,
 } from "@/components/ui";
+import { Dialog } from "@/components/Dialog";
 import { api } from "@/convex/_generated/api";
 
 type Listing = FunctionReturnType<typeof api.tools.mine>[number];
@@ -23,10 +24,11 @@ function ListingCard({ t }: { t: Listing }) {
   const remove = useMutation(api.tools.remove);
   const [editing, setEditing] = useState(false);
   const { busy, run } = useAction();
+  const closeEdit = () => setEditing(false);
 
-  if (editing) {
-    return (
-      <Card>
+  return (
+    <Card>
+      <Dialog open={editing} onClose={closeEdit} eyebrow="Edit listing" title={t.name} wide>
         <ToolForm
           initial={{ name: t.name, category: t.category, condition: t.condition, description: t.description }}
           submitLabel="Save"
@@ -34,14 +36,9 @@ function ListingCard({ t }: { t: Listing }) {
             await update({ toolId: t._id, ...v });
             setEditing(false);
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={closeEdit}
         />
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
+      </Dialog>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold">{t.name}</h3>
@@ -79,22 +76,22 @@ export default function ListingsPage() {
   const tools = useQuery(api.tools.mine);
   const create = useMutation(api.tools.create);
   const [adding, setAdding] = useState(false);
+  const closeAdd = () => setAdding(false);
   return (
     <>
       <PageTitle title="My listings">
-        <Button onClick={() => setAdding((a) => !a)}>{adding ? "Close" : "List a tool"}</Button>
+        <Button onClick={() => setAdding(true)}>List a tool</Button>
       </PageTitle>
-      {adding && (
-        <Card className="mb-6">
-          <ToolForm
-            submitLabel="List tool"
-            onSubmit={async (v) => {
-              await create(v);
-              setAdding(false);
-            }}
-          />
-        </Card>
-      )}
+      <Dialog open={adding} onClose={closeAdd} eyebrow="New listing" title="List a tool" wide>
+        <ToolForm
+          submitLabel="List tool"
+          onSubmit={async (v) => {
+            await create(v);
+            setAdding(false);
+          }}
+          onCancel={closeAdd}
+        />
+      </Dialog>
       {tools === undefined ? (
         <Loading />
       ) : tools.length === 0 ? (

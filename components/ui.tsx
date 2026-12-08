@@ -310,7 +310,7 @@ export function ToolForm({
         <FieldError field="description" errors={errors} />
       </label>
       <div className="flex items-center gap-2 sm:col-span-2">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="flex-1">
           {submitLabel}
         </Button>
         {onCancel && (

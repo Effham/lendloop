@@ -34,6 +34,7 @@ async function listTool(page: Page, name: string) {
   await page.getByLabel("Category").selectOption("hand tools");
   await page.getByLabel("Short description").fill("Created by the end-to-end suite.");
   await page.getByRole("button", { name: "List tool" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(card(page, name, "Edit")).toBeVisible();
 }
 

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   Card,
@@ -20,6 +20,7 @@ import {
   TrustedBadge,
   useAction,
 } from "@/components/ui";
+import { Dialog } from "@/components/Dialog";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -27,7 +28,7 @@ function today(offset = 0) {
   return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 }
 
-// The borrow form opens in a small dialog, so the tool grid never changes height.
+// The borrow form opens in the shared dialog, so the tool grid never changes height.
 function BorrowDialog({
   tool,
   onSent,
@@ -37,49 +38,10 @@ function BorrowDialog({
   onSent: () => void;
   onClose: () => void;
 }) {
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    if (!tool) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.documentElement.classList.add("modal-open");
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.documentElement.classList.remove("modal-open");
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [tool, onClose]);
-  const ease = [0.22, 1, 0.36, 1] as const;
   return (
-    <AnimatePresence>
-      {tool && (
-        <motion.div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink/35 p-4 backdrop-blur-[2px]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.22, ease }}
-          onClick={onClose}
-        >
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="borrow-title"
-            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.45)]"
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: reduce ? 0 : 0.3, ease }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-sm text-stone-500">Request to borrow</p>
-            <h2 id="borrow-title" className="text-2xl">
-              {tool.name}
-            </h2>
-            <BorrowForm toolId={tool._id} onSent={onSent} onCancel={onClose} />
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Dialog open={tool !== null} onClose={onClose} eyebrow="Request to borrow" title={tool?.name ?? ""}>
+      {tool && <BorrowForm toolId={tool._id} onSent={onSent} onCancel={onClose} />}
+    </Dialog>
   );
 }
 
@@ -92,7 +54,7 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
   const field = fieldClass;
   return (
     <form
-      className="mt-5 space-y-3"
+      className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (
@@ -184,24 +146,24 @@ export default function ToolsPage() {
   } | null>(null);
   const [sent, setSent] = useState<Id<"tools"> | null>(null);
   const closeBorrow = () => setBorrowing(null);
+  const closeForm = () => setShowForm(false);
 
   return (
     <>
       <PageTitle title="All tools">
-        <Button onClick={() => setShowForm((s) => !s)}>{showForm ? "Close" : "List a tool"}</Button>
+        <Button onClick={() => setShowForm(true)}>List a tool</Button>
       </PageTitle>
 
-      {showForm && (
-        <Card className="mb-6">
-          <ToolForm
-            submitLabel="List tool"
-            onSubmit={async (v) => {
-              await createTool(v);
-              setShowForm(false);
-            }}
-          />
-        </Card>
-      )}
+      <Dialog open={showForm} onClose={closeForm} eyebrow="New listing" title="List a tool" wide>
+        <ToolForm
+          submitLabel="List tool"
+          onSubmit={async (v) => {
+            await createTool(v);
+            setShowForm(false);
+          }}
+          onCancel={closeForm}
+        />
+      </Dialog>
 
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
         {[undefined, ...CATEGORIES].map((c) => (

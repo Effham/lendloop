@@ -104,10 +104,13 @@ test("list a tool, edit it, then remove it", async ({ page }) => {
   await page.getByLabel("Category").selectOption("garden");
   await page.getByLabel("Short description").fill("Wooden handle. Created by the end-to-end suite.");
   await page.getByRole("button", { name: "List tool" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden(); // the dialog closes once it is listed
 
   await card(page, name, "Edit").getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Short description").fill("Edited by the end-to-end suite.");
+  await expect(page.getByRole("dialog", { name })).toBeVisible();
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("Edited by the end-to-end suite.")).toBeVisible();
 
   page.once("dialog", (d) => d.accept());
