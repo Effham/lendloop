@@ -71,6 +71,24 @@ export function Button({
   );
 }
 
+// A scalloped seal with a tick: the Trusted Lender mark, used wherever a lender is named.
+export function TrustedBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full bg-mint whitespace-nowrap py-0.5 pr-2 pl-1 align-middle text-[11px] font-medium text-ink ${className}`}
+    >
+      <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0">
+        <path
+          fill="var(--color-ink)"
+          d="M12 1.5l2.4 1.8 3-.3 1.1 2.8 2.8 1.1-.3 3 1.8 2.4-1.8 2.4.3 3-2.8 1.1-1.1 2.8-3-.3L12 22.5l-2.4-1.8-3 .3-1.1-2.8-2.8-1.1.3-3L1.2 12l1.8-2.4-.3-3 2.8-1.1L6.6 2.7l3 .3z"
+        />
+        <path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="var(--color-mint)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      Trusted Lender
+    </span>
+  );
+}
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl bg-stone-100 p-5 ${className}`}>{children}</div>;
 }

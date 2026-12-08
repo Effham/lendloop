@@ -15,6 +15,7 @@ import {
   Loading,
   PageTitle,
   ToolForm,
+  TrustedBadge,
   useAction,
 } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
@@ -240,11 +241,7 @@ export default function ToolsPage() {
                         <span>·</span>
                         <span>
                           {t.isMine ? "Your listing" : `Lent by ${t.ownerName}`}
-                          {t.ownerTrusted && (
-                            <span className="ml-1 rounded bg-mint px-1.5 py-0.5 font-medium text-ink">
-                              Trusted Lender
-                            </span>
-                          )}
+                          {t.ownerTrusted && <TrustedBadge className="ml-1.5" />}
                         </span>
                       </div>
                     </div>

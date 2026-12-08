@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type PointerEvent, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { SignInSlot } from "@/components/SignInSlot";
-import { CategoryTag, Loading } from "@/components/ui";
+import { CategoryTag, Loading, TrustedBadge } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 
 function PrimaryAction() {
@@ -59,7 +59,7 @@ function BoardWindow() {
               <p className="truncate text-sm font-medium">{t.name}</p>
               <p className="text-xs text-stone-500">
                 {t.owner}
-                {t.trusted && <span className="ml-1.5 rounded bg-mint px-1.5 py-px text-[11px] text-ink">Trusted lender</span>}
+                {t.trusted && <TrustedBadge className="ml-1.5" />}
               </p>
             </div>
             <span className="hidden sm:inline">
