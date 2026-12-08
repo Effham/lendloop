@@ -138,6 +138,10 @@ function Tabs({ mode, onChange, reduce }: { mode: AuthMode; onChange: (m: AuthMo
   );
 }
 
+// Only the active Clerk form is mounted: both use the URL hash for their steps
+// (email code, bot check), so two at once would fight over it. On a switch the old
+// form fades out, the card keeps its height while Clerk draws the new one, then the
+// height animates (in measured pixels, never a scale) as the new form fades in.
 function Forms({
   mode,
   next,
@@ -151,21 +155,46 @@ function Forms({
   ready: boolean;
   onReady: () => void;
 }) {
-  const refs = { "sign-in": useRef<HTMLDivElement>(null), "sign-up": useRef<HTMLDivElement>(null) };
+  const [shown, setShown] = useState(mode);
+  const [visible, setVisible] = useState(false);
   const [height, setHeight] = useState<number | "auto">("auto");
+  const ref = useRef<HTMLDivElement>(null);
+  const visibleRef = useRef(false);
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
 
-  // Follow the active form's real height, including while Clerk is still filling it in.
+  // A pending switch fades the old form out, then swaps in the new one.
+  const leaving = mode !== shown;
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(
+      () => {
+        setVisible(false);
+        setShown(mode);
+      },
+      reduce ? 0 : 160,
+    );
+    return () => clearTimeout(t);
+  }, [leaving, mode, reduce]);
+  const show = visible && !leaving;
+
+  // Clerk draws its form in several passes. Show it once its size has held for 120 ms;
+  // after that, follow its height as steps change.
   useLayoutEffect(() => {
-    const el = refs[mode].current;
+    const el = ref.current;
     if (!el) return;
+    // A newly mounted form is never trusted for height until it has settled.
+    visibleRef.current = false;
     let settle: ReturnType<typeof setTimeout> | undefined;
     const measure = () => {
-      setHeight(el.offsetHeight);
-      // Clerk draws its form in several passes. Call it ready once it has inputs and
-      // its size has held for 120 ms.
+      if (visibleRef.current) return setHeight(el.offsetHeight);
       clearTimeout(settle);
       settle = setTimeout(() => {
-        if (el.querySelector("input")) onReady();
+        if (el.offsetHeight < 120) return;
+        setHeight(el.offsetHeight);
+        setVisible(true);
+        onReady();
       }, 120);
     };
     measure();
@@ -176,30 +205,9 @@ function Forms({
       clearTimeout(settle);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [shown]);
 
-  const panel = (m: AuthMode) => {
-    const active = m === mode;
-    const dir = m === "sign-in" ? -1 : 1;
-    return (
-      <motion.div
-        ref={refs[m]}
-        aria-hidden={!active}
-        inert={!active}
-        className={`col-start-1 row-start-1 flex justify-center self-start px-2 pb-4 ${active ? "" : "pointer-events-none"}`}
-        initial={false}
-        animate={{ opacity: active ? 1 : 0, x: active ? 0 : dir * 24 }}
-        transition={{ duration: reduce ? 0 : 0.32, ease: EASE, delay: active && !reduce ? 0.06 : 0 }}
-      >
-        {m === "sign-in" ? (
-          <SignIn routing="hash" forceRedirectUrl={next} appearance={formAppearance} />
-        ) : (
-          <SignUp routing="hash" forceRedirectUrl={next} appearance={formAppearance} />
-        )}
-      </motion.div>
-    );
-  };
-
+  const dir = shown === "sign-in" ? -1 : 1;
   return (
     <motion.div
       className="overflow-hidden"
@@ -207,10 +215,20 @@ function Forms({
       animate={{ height }}
       transition={{ duration: reduce || !ready ? 0 : 0.38, ease: EASE }}
     >
-      <div className="grid">
-        {panel("sign-in")}
-        {panel("sign-up")}
-      </div>
+      <motion.div
+        key={shown}
+        ref={ref}
+        className="flex justify-center px-2 pb-4"
+        initial={{ opacity: 0, x: dir * 24 }}
+        animate={{ opacity: show ? 1 : 0, x: show ? 0 : dir * 24 }}
+        transition={{ duration: reduce ? 0 : show ? 0.32 : 0.16, ease: EASE }}
+      >
+        {shown === "sign-in" ? (
+          <SignIn routing="hash" forceRedirectUrl={next} appearance={formAppearance} />
+        ) : (
+          <SignUp routing="hash" forceRedirectUrl={next} appearance={formAppearance} />
+        )}
+      </motion.div>
     </motion.div>
   );
 }

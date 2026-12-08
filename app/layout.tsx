@@ -15,6 +15,9 @@ export const metadata: Metadata = {
 };
 
 // Clerk's forms in the LendLoop palette; the card sits flat inside our own modal.
+// signInUrl/signUpUrl point Clerk at that modal, so every step of a sign-in or sign-up
+// (email code, bot check, after Google) stays in the app instead of falling back to
+// Clerk's hosted pages.
 const clerkAppearance = {
   variables: {
     colorPrimary: "#232323",
@@ -37,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${host.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full bg-white text-ink">
-        <ClerkProvider appearance={clerkAppearance}>
+        <ClerkProvider appearance={clerkAppearance} signInUrl="/?auth=sign-in" signUpUrl="/?auth=sign-up">
           <ConvexClientProvider>
             {children}
             <Suspense>
