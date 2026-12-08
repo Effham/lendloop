@@ -56,7 +56,7 @@ function Nav() {
                 layoutId="nav-pill"
                 aria-hidden
                 className="absolute inset-0 rounded-full bg-ink"
-                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+                transition={{ duration: reduce ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
               />
             )}
             <span className="relative">{l.label}</span>

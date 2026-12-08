@@ -47,7 +47,7 @@ export default function IncomingPage() {
       {requests === undefined ? (
         <Loading />
       ) : requests.length === 0 ? (
-        <Empty>No one has asked to borrow your tools yet.</Empty>
+        <Empty title="No requests yet">When a neighbour asks to borrow one of your tools, it shows up here for you to approve.</Empty>
       ) : (
         <div className="space-y-3">
           {requests.map((r) => (

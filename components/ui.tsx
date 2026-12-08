@@ -83,8 +83,22 @@ export function ErrorText({ error }: { error: string | null }) {
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-stone-300 p-10 text-center text-stone-500">{children}</p>;
+// Empty states get a toolbox drawing and an optional heading, so a blank page still feels alive.
+export function Empty({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-stone-300 px-6 py-14 text-center">
+      <svg aria-hidden viewBox="0 0 120 120" className="float h-28 w-28">
+        <circle cx="60" cy="60" r="56" fill="var(--color-mint-soft)" />
+        <rect x="24" y="50" width="72" height="42" rx="8" fill="var(--color-mint)" stroke="var(--color-ink)" strokeWidth="3" />
+        <path d="M46 50v-8a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v8" fill="none" stroke="var(--color-ink)" strokeWidth="3" />
+        <path d="M24 66h72" stroke="var(--color-ink)" strokeWidth="3" />
+        <rect x="53" y="61" width="14" height="10" rx="3" fill="#fff" stroke="var(--color-ink)" strokeWidth="3" />
+        <path d="M84 22l4 8 8 4-8 4-4 8-4-8-8-4 8-4z" fill="var(--color-ink)" className="twinkle" />
+      </svg>
+      {title && <p className="mt-5 text-lg font-medium text-ink">{title}</p>}
+      <p className={`${title ? "mt-1" : "mt-5"} max-w-sm text-sm text-stone-500`}>{children}</p>
+    </div>
+  );
 }
 
 export function Loading() {

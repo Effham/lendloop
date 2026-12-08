@@ -134,3 +134,9 @@ html {
 html.modal-open {
   overflow: hidden;
 }
+
+/* Empty-state drawing: a slow bob and a twinkle. The reduced-motion reset above stops both. */
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes twinkle { 50% { opacity: 0.25; transform: scale(0.8); } }
+.float { animation: float 4s ease-in-out infinite; }
+.twinkle { animation: twinkle 2.4s ease-in-out infinite; transform-origin: 84px 34px; transform-box: view-box; }

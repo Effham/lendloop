@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Card,
@@ -23,6 +24,54 @@ function today(offset = 0) {
   return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 }
 
+// The borrow form opens in a small dialog, so the tool grid never changes height.
+function BorrowDialog({ tool, onSent, onClose }: { tool: { _id: Id<"tools">; name: string } | null; onSent: () => void; onClose: () => void }) {
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (!tool) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.documentElement.classList.add("modal-open");
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.classList.remove("modal-open");
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [tool, onClose]);
+  const ease = [0.22, 1, 0.36, 1] as const;
+  return (
+    <AnimatePresence>
+      {tool && (
+        <motion.div
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/35 p-4 backdrop-blur-[2px]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduce ? 0 : 0.22, ease }}
+          onClick={onClose}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="borrow-title"
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.45)]"
+            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: reduce ? 0 : 0.3, ease }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-stone-500">Request to borrow</p>
+            <h2 id="borrow-title" className="text-2xl">
+              {tool.name}
+            </h2>
+            <BorrowForm toolId={tool._id} onSent={onSent} onCancel={onClose} />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent: () => void; onCancel: () => void }) {
   const create = useMutation(api.requests.create);
   const [startDate, setStart] = useState(today(1));
@@ -32,7 +81,7 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
   const field = "min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
   return (
     <form
-      className="mt-3 space-y-2 border-t border-stone-100 pt-3"
+      className="mt-5 space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (await run(() => create({ toolId, startDate, endDate, message: message || undefined }))) onSent();
@@ -56,7 +105,7 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
         onChange={(e) => setMessage(e.target.value)}
       />
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy} className="flex-1">
           Send request
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel}>
@@ -73,8 +122,9 @@ export default function ToolsPage() {
   const tools = useQuery(api.tools.list, { category });
   const createTool = useMutation(api.tools.create);
   const [showForm, setShowForm] = useState(false);
-  const [borrowing, setBorrowing] = useState<Id<"tools"> | null>(null);
+  const [borrowing, setBorrowing] = useState<{ _id: Id<"tools">; name: string } | null>(null);
   const [sent, setSent] = useState<Id<"tools"> | null>(null);
+  const closeBorrow = useCallback(() => setBorrowing(null), []);
 
   return (
     <>
@@ -114,7 +164,7 @@ export default function ToolsPage() {
       ) : tools.length === 0 ? (
         <Empty>No tools in this category yet.</Empty>
       ) : (
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {tools.map((t) => (
             <Card key={t._id}>
               <div className="flex items-start justify-between gap-2">
@@ -149,23 +199,14 @@ export default function ToolsPage() {
                 <p className="mt-1 text-xs text-stone-500">Booked from {formatDate(t.availability.nextBooking)}</p>
               )}
               {!t.isMine &&
-                (borrowing === t._id ? (
-                  <BorrowForm
-                    toolId={t._id}
-                    onCancel={() => setBorrowing(null)}
-                    onSent={() => {
-                      setBorrowing(null);
-                      setSent(t._id);
-                    }}
-                  />
-                ) : sent === t._id ? (
+                (sent === t._id ? (
                   <p className="mt-3 text-sm font-medium text-mint-deep">Request sent. Track it under My requests.</p>
                 ) : (
                   <Button
                     variant="secondary"
                     className="mt-3"
                     onClick={() => {
-                      setBorrowing(t._id);
+                      setBorrowing({ _id: t._id, name: t.name });
                       setSent(null);
                     }}
                   >
@@ -176,6 +217,14 @@ export default function ToolsPage() {
           ))}
         </div>
       )}
+      <BorrowDialog
+        tool={borrowing}
+        onClose={closeBorrow}
+        onSent={() => {
+          setSent(borrowing!._id);
+          setBorrowing(null);
+        }}
+      />
     </>
   );
 }
