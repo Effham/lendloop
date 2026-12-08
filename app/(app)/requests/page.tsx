@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { RequestCard, type RequestView } from "@/components/RequestCard";
-import { Button, Empty, ErrorText, Loading, PageTitle, useAction } from "@/components/ui";
+import { Button, Empty, ErrorText, formatDate, Loading, PageTitle, useAction } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 
 function Row({ r }: { r: RequestView }) {
@@ -21,7 +21,7 @@ function Row({ r }: { r: RequestView }) {
             <ErrorText error={error} />
           </>
         ) : r.overdue ? (
-          <p className="text-sm text-red-700">This was due back on {r.endDate}. Please return it to {r.lenderName}.</p>
+          <p className="text-sm text-red-700">This was due back on {formatDate(r.endDate)}. Please return it to {r.lenderName}.</p>
         ) : null
       }
     />
