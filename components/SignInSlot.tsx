@@ -1,11 +1,11 @@
 "use client";
 
-import { SignInButton } from "@clerk/nextjs";
 import { AuthLoading, Unauthenticated } from "convex/react";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 // A sign-in button that holds its place while Clerk loads: shown disabled until
-// auth is known, so the layout never jumps when the real button arrives.
+// auth is known, so the layout never jumps. Clicking opens the animated AuthModal.
 export function SignInSlot({
   className,
   children,
@@ -15,6 +15,10 @@ export function SignInSlot({
   children: ReactNode;
   redirectUrl?: string;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const open = () =>
+    router.push(`${pathname}?${new URLSearchParams({ auth: "sign-in", next: redirectUrl })}`, { scroll: false });
   return (
     <>
       <AuthLoading>
@@ -23,9 +27,9 @@ export function SignInSlot({
         </button>
       </AuthLoading>
       <Unauthenticated>
-        <SignInButton mode="modal" forceRedirectUrl={redirectUrl}>
-          <button className={className}>{children}</button>
-        </SignInButton>
+        <button type="button" onClick={open} className={className}>
+          {children}
+        </button>
       </Unauthenticated>
     </>
   );

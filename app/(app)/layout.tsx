@@ -1,11 +1,12 @@
 "use client";
 
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { UserButton } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { SignInSlot } from "@/components/SignInSlot";
 import { Loading } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 
@@ -56,6 +57,7 @@ function Nav() {
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+  const path = usePathname();
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur">
@@ -74,9 +76,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Loading />
         </AuthLoading>
         <Unauthenticated>
-          <SignInButton mode="modal">
-            <button className="min-h-11 rounded-xl bg-ink px-5 py-2 font-medium text-white hover:bg-ink-2">Sign in to continue</button>
-          </SignInButton>
+          <SignInSlot redirectUrl={path} className="min-h-11 rounded-xl bg-ink px-5 py-2 font-medium text-white hover:bg-ink-2">
+            Sign in to continue
+          </SignInSlot>
         </Unauthenticated>
         <Authenticated>
           <EnsureUser>{children}</EnsureUser>
