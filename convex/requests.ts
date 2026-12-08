@@ -6,6 +6,12 @@ import { firstName, requireAdmin, requireUser, todayUTC } from "./lib/auth";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_LOAN_DAYS = 30;
+const MAX_MESSAGE = 300;
+
+// A real calendar day. JavaScript rolls "2026-02-31" over to 3 March, so round-trip it.
+function isDay(value: string) {
+  return DATE.test(value) && !isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
 
 export type NotifyEvent =
   | "created"
@@ -51,7 +57,7 @@ export const create = mutation({
     if (!tool || tool.removedAt !== undefined) throw new ConvexError("Listing not found");
     if (tool.ownerId === viewer._id) throw new ConvexError("You cannot borrow your own tool");
 
-    if (!DATE.test(startDate) || !DATE.test(endDate) || isNaN(Date.parse(startDate)) || isNaN(Date.parse(endDate))) {
+    if (!isDay(startDate) || !isDay(endDate)) {
       throw new ConvexError("Dates must be YYYY-MM-DD");
     }
     if (startDate < todayUTC()) throw new ConvexError("Start date cannot be in the past");
@@ -72,7 +78,10 @@ export const create = mutation({
     ).some((r) => r.toolId === toolId && r.status === "pending");
     if (duplicate) throw new ConvexError("You already have a pending request for this tool");
 
-    const trimmed = message?.trim().slice(0, 300) || undefined;
+    const trimmed = message?.trim() || undefined;
+    if (trimmed && trimmed.length > MAX_MESSAGE) {
+      throw new ConvexError(`Note must be ${MAX_MESSAGE} characters or fewer`);
+    }
     const requestId = await ctx.db.insert("requests", {
       toolId,
       lenderId: tool.ownerId,

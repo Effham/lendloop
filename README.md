@@ -164,7 +164,8 @@ Use the email you signed in with. Both are internal functions: they can be run f
 ### Running checks
 
 ```bash
-npm test         # access rules, HTTP endpoints, HMAC and the sign-in redirect (vitest + convex-test)
+npm test          # access rules, validation, HTTP endpoints, HMAC, erasure (vitest + convex-test)
+npm run test:e2e  # the app in a real browser (Playwright); see Tests for the signed-in part
 npm run lint
 npx tsc --noEmit
 ```
@@ -378,10 +379,33 @@ Server logs carry event ids, attempt counts and error reasons. They never includ
 
 ## Tests
 
-`npm test` runs 25 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
+There are two layers. Unit and access tests check every rule where it is enforced, in the Convex functions. End-to-end tests drive the running app in a browser the way a person would.
 
-- `convex/access.test.ts`: anonymous users get name and category only and cannot write; only owners edit; only owners or admins remove; only the lender approves, declines or marks returned; only the borrower withdraws; no self-borrowing or double-booking; users see only their own requests; admin-only queries and mutations reject users; contact email appears only on an approved loan; the HTTP endpoints reject unsigned, wrongly signed and replayed calls; reminder write-backs are idempotent and stop the loan being listed again that day; unknown request ids are rejected; erasure removes the person's name, email, listings, open requests and notes, and their old session no longer maps to an account.
+### Unit and access tests
+
+`npm test` runs 33 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
+
+- `convex/access.test.ts`: anonymous users get name and category only and cannot write; only owners edit; only owners or admins remove; only the lender approves, declines or marks returned; only the borrower withdraws; no self-borrowing or double-booking; users see only their own requests; admin-only queries and mutations reject users; contact email appears only on an approved loan; the HTTP endpoints reject unsigned, wrongly signed and replayed calls; reminder write-backs are idempotent and stop the loan being listed again that day; unknown request ids are rejected; dates must be real calendar days (`2026-02-31` is refused), start today or later, end on or after the start and span at most 30 days; one pending request per borrower and tool; notes over 300 characters are refused and blank notes dropped; listing text is trimmed, required and length-limited; status changes only go pending, approved, returned; a lender cannot approve overlapping loans; removed listings cannot be borrowed, edited or approved; erasure removes the person's name, email, listings, open requests and notes, and their old session no longer maps to an account.
 - `convex/hmac.test.ts`: the signature matches a plain Node `crypto` HMAC (what the n8n Code nodes compute); tampered bodies, wrong secrets, mismatched and stale timestamps, and missing secrets or headers all fail.
 - `lib/safe-next.test.ts`: the `?next=` redirect after sign-in keeps same-site paths and refuses anything a browser would treat as another site (`https://…`, `//host`, `/\host`).
+
+Inputs are validated on the server by Convex's argument validators (types, ids, enums) and then by each function's own checks (dates, lengths, ownership, status). The forms repeat the simple limits (`required`, `maxLength`, `min` dates) only so people see mistakes before sending.
+
+### End-to-end tests
+
+`npm run test:e2e` runs Playwright against the app. It starts `npm run dev` itself, or reuses one already running (set `E2E_BASE_URL` if it is not on port 3000).
+
+- `e2e/public.spec.ts`, always: the landing page shows live tools by name and category only; the sign-in modal opens from the URL, switches to sign-up and closes with Escape; every app page sends signed-out visitors to the modal with the right `next`; the security headers are present.
+- `e2e/signed-in.spec.ts`, when a test user is configured: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed. Each test cleans up after itself.
+
+To run the signed-in part:
+
+1. In the Clerk dashboard, under **Users**, create a user with an email such as `you+clerk_test@example.com` (`+clerk_test` addresses never receive real email).
+2. Load the demo data so there are tools to borrow: `npx convex run seed:run`.
+3. Run `E2E_CLERK_USER_EMAIL=you+clerk_test@example.com npm run test:e2e`.
+
+The setup signs that user in through Clerk's Backend API with [`@clerk/testing`](https://clerk.com/docs/guides/development/testing/playwright/overview), so no email code is needed. It uses `CLERK_SECRET_KEY` from `.env.local`. Use a development instance only.
+
+### Manual integration run
 
 Both workflows were also run against n8n 3.6.0 in Docker with a local Convex backend: signed notification delivery and write-back, the overdue run and its same-day re-run, the error workflow reporting a failed run, and Convex's retry and give-up path with n8n stopped.

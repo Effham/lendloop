@@ -65,7 +65,13 @@ describe("public access", () => {
 describe("listings", () => {
   test("only the owner can edit", async () => {
     const { alice, bob, admin, drill } = await setup();
-    const edit = { toolId: drill, name: "Hacked", category: "garden" as const, condition: "worn" as const, description: "x" };
+    const edit = {
+      toolId: drill,
+      name: "Hacked",
+      category: "garden" as const,
+      condition: "worn" as const,
+      description: "x",
+    };
     await expect(bob.mutation(api.tools.update, edit)).rejects.toThrow("only edit your own");
     await expect(admin.mutation(api.tools.update, edit)).rejects.toThrow("only edit your own");
     await alice.mutation(api.tools.update, { ...edit, name: "Drill v2" });
@@ -138,11 +144,108 @@ describe("admin actions", () => {
   test("only admins can mark a trusted lender", async () => {
     const { alice, bob, admin } = await setup();
     const aliceId = (await alice.query(api.users.me, {}))!._id;
-    await expect(bob.mutation(api.users.setTrustedLender, { userId: aliceId, trusted: true })).rejects.toThrow("Admins only");
+    await expect(bob.mutation(api.users.setTrustedLender, { userId: aliceId, trusted: true })).rejects.toThrow(
+      "Admins only",
+    );
     await expect(bob.query(api.users.listForAdmin, {})).rejects.toThrow("Admins only");
     await admin.mutation(api.users.setTrustedLender, { userId: aliceId, trusted: true });
     const list = await bob.query(api.tools.list, {});
     expect(list[0].ownerTrusted).toBe(true);
+  });
+});
+
+describe("validation and edge cases", () => {
+  const borrow = (
+    who: Awaited<ReturnType<typeof setup>>["bob"],
+    toolId: Awaited<ReturnType<typeof setup>>["drill"],
+    startDate: string,
+    endDate: string,
+    message?: string,
+  ) => who.mutation(api.requests.create, { toolId, startDate, endDate, message });
+
+  test("dates must be real calendar days in YYYY-MM-DD", async () => {
+    const { bob, drill } = await setup();
+    for (const [s, e] of [
+      ["2026-1-5", day(2)],
+      ["tomorrow", day(2)],
+      [day(1), "2099-02-31"],
+      [day(1), "2099-13-01"],
+      [day(1), "2099-04-31"],
+    ]) {
+      await expect(borrow(bob, drill, s, e)).rejects.toThrow("Dates must be YYYY-MM-DD");
+    }
+  });
+
+  test("start in the past, end before start and loans over 30 days are rejected", async () => {
+    const { bob, drill } = await setup();
+    await expect(borrow(bob, drill, day(-1), day(2))).rejects.toThrow("cannot be in the past");
+    await expect(borrow(bob, drill, day(3), day(2))).rejects.toThrow("on or after the start date");
+    await expect(borrow(bob, drill, day(1), day(31))).rejects.toThrow("limited to 30 days");
+    // Exactly 30 days, starting today, is allowed.
+    await expect(borrow(bob, drill, day(0), day(29))).resolves.toBeDefined();
+  });
+
+  test("one pending request per borrower and tool", async () => {
+    const { bob, drill } = await setup();
+    await borrow(bob, drill, day(1), day(2));
+    await expect(borrow(bob, drill, day(5), day(6))).rejects.toThrow("already have a pending request");
+  });
+
+  test("notes over 300 characters are rejected, blank notes are dropped", async () => {
+    const { t, bob, drill } = await setup();
+    await expect(borrow(bob, drill, day(1), day(2), "x".repeat(301))).rejects.toThrow("300 characters or fewer");
+    const id = await borrow(bob, drill, day(1), day(2), "   ");
+    expect(await t.run((ctx) => ctx.db.get(id))).not.toHaveProperty("message");
+  });
+
+  test("listing text is trimmed, required and length-limited", async () => {
+    const { t, alice } = await setup();
+    const create = (name: string, description = "ok") =>
+      alice.mutation(api.tools.create, { name, category: "garden", condition: "good", description });
+    await expect(create("   ")).rejects.toThrow("Name is required");
+    await expect(create("x".repeat(81))).rejects.toThrow("80 characters or fewer");
+    await expect(create("Rake", "x".repeat(501))).rejects.toThrow("500 characters or fewer");
+    const id = await create("  Rake  ", "  Wooden handle  ");
+    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ name: "Rake", description: "Wooden handle" });
+  });
+
+  test("status changes follow pending, approved, returned", async () => {
+    const { alice, bob, drill } = await setup();
+    const id = await borrow(bob, drill, day(1), day(2));
+    await expect(alice.mutation(api.requests.markReturned, { requestId: id })).rejects.toThrow("Only active loans");
+    await alice.mutation(api.requests.approve, { requestId: id });
+    await expect(alice.mutation(api.requests.approve, { requestId: id })).rejects.toThrow("already approved");
+    await expect(alice.mutation(api.requests.decline, { requestId: id })).rejects.toThrow("already approved");
+    await expect(bob.mutation(api.requests.cancel, { requestId: id })).rejects.toThrow("already approved");
+    await alice.mutation(api.requests.markReturned, { requestId: id });
+    await expect(alice.mutation(api.requests.markReturned, { requestId: id })).rejects.toThrow("Only active loans");
+  });
+
+  test("a lender cannot approve two overlapping requests", async () => {
+    const { t, alice, bob, drill } = await setup();
+    const carol = t.withIdentity({ tokenIdentifier: "test|carol", name: "Carol Tester", email: "carol@example.com" });
+    await carol.mutation(api.users.ensure, {});
+    const first = await borrow(bob, drill, day(1), day(4));
+    const second = await borrow(carol, drill, day(3), day(6));
+    await alice.mutation(api.requests.approve, { requestId: first });
+    await expect(alice.mutation(api.requests.approve, { requestId: second })).rejects.toThrow("overlapping dates");
+  });
+
+  test("removed listings cannot be borrowed, edited or approved", async () => {
+    const { alice, bob, drill } = await setup();
+    const id = await borrow(bob, drill, day(1), day(2));
+    await alice.mutation(api.tools.remove, { toolId: drill });
+    await expect(borrow(bob, drill, day(5), day(6))).rejects.toThrow("Listing not found");
+    await expect(
+      alice.mutation(api.tools.update, {
+        toolId: drill,
+        name: "Drill",
+        category: "power tools",
+        condition: "good",
+        description: "x",
+      }),
+    ).rejects.toThrow("Listing not found");
+    await expect(alice.mutation(api.requests.approve, { requestId: id })).rejects.toThrow();
   });
 });
 
@@ -206,9 +309,15 @@ describe("n8n HTTP endpoints", () => {
     const res = await signedPost(t, "/n8n/overdue", JSON.stringify({ run: 1 }));
     const { loans } = await res.json();
     expect(loans).toHaveLength(1);
-    expect(Object.keys(loans[0]).sort()).toEqual(
-      ["borrowerEmail", "borrowerName", "daysOverdue", "dueDate", "reminderKey", "requestId", "toolName"],
-    );
+    expect(Object.keys(loans[0]).sort()).toEqual([
+      "borrowerEmail",
+      "borrowerName",
+      "daysOverdue",
+      "dueDate",
+      "reminderKey",
+      "requestId",
+      "toolName",
+    ]);
 
     const writeBack = JSON.stringify({
       idempotencyKey: loans[0].reminderKey,

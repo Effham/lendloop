@@ -49,3 +49,8 @@ next-env.d.ts
 *.pdf
 .claude/
 .taste-skill/
+
+# Playwright
+/playwright/.clerk/
+/playwright-report/
+/test-results/
