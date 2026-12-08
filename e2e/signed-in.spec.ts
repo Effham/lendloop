@@ -6,6 +6,14 @@ import { expect, test, type Page } from "@playwright/test";
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const unique = (label: string) => `${label} ${Date.now().toString(36)}`;
 
+// The card for a tool: the smallest block holding both its heading and the given text.
+const card = (page: Page, name: string, text: string | RegExp) =>
+  page
+    .locator("div")
+    .filter({ has: page.getByRole("heading", { name, exact: true }) })
+    .filter({ hasText: text })
+    .last();
+
 async function openBorrowDialog(page: Page) {
   await page.goto("/tools");
   const button = page.getByRole("button", { name: /Request to borrow/ }).first();
@@ -36,8 +44,14 @@ test("category filter shows only that category, and All brings everything back",
   const total = await page.getByRole("heading", { level: 3 }).count();
   await page.getByRole("group", { name: "Filter by category" }).getByRole("button", { name: "camping" }).click();
   await expect(page.getByRole("button", { name: "camping" })).toHaveAttribute("aria-pressed", "true");
-  const tags = page.locator("main h3 + div span:first-child");
-  for (const tag of await tags.all()) await expect(tag).toHaveText(/camping/i);
+  // Once leaving cards have faded out, every card left carries the camping tag.
+  await expect
+    .poll(async () => {
+      const shown = await page.getByRole("heading", { level: 3 }).count();
+      const camping = await page.locator("main .grid").getByText(/^camping$/i).count();
+      return shown > 0 && shown === camping && shown < total;
+    })
+    .toBe(true);
   await page.getByRole("button", { name: "All", exact: true }).click();
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(total);
 });
@@ -56,6 +70,16 @@ test("borrow dialog: Escape closes it, and the browser blocks an end date before
 });
 
 test("request a tool, see it pending under My requests, then withdraw it", async ({ page }) => {
+  // Withdraw anything an interrupted earlier run left pending (the app allows one per tool).
+  await page.goto("/requests");
+  await expect(page.getByRole("heading", { level: 1, name: "My requests" })).toBeVisible();
+  const leftovers = page.getByRole("button", { name: "Withdraw request" });
+  while ((await leftovers.count()) > 0) {
+    const before = await leftovers.count();
+    await leftovers.first().click();
+    await expect(leftovers).toHaveCount(before - 1);
+  }
+
   const dialog = await openBorrowDialog(page);
   const tool = (await dialog.getByRole("heading", { level: 2 }).textContent())!.trim();
   await dialog.getByLabel("From").fill(day(40));
@@ -66,10 +90,10 @@ test("request a tool, see it pending under My requests, then withdraw it", async
   await expect(page.getByText("Request sent. Track it under My requests.")).toBeVisible();
 
   await page.getByRole("link", { name: "My requests" }).click();
-  const card = page.locator("div", { has: page.getByRole("heading", { name: tool }) }).filter({ hasText: "pending" }).last();
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Withdraw request" }).click();
-  await expect(card).toContainText(/cancelled/i);
+  const pending = card(page, tool, "Withdraw request");
+  await expect(pending).toContainText("pending");
+  await pending.getByRole("button", { name: "Withdraw request" }).click();
+  await expect(card(page, tool, /cancelled/i)).toBeVisible();
 });
 
 test("list a tool, edit it, then remove it", async ({ page }) => {
@@ -81,14 +105,12 @@ test("list a tool, edit it, then remove it", async ({ page }) => {
   await page.getByLabel("Short description").fill("Wooden handle. Created by the end-to-end suite.");
   await page.getByRole("button", { name: "List tool" }).click();
 
-  const card = page.locator("div", { has: page.getByRole("heading", { name }) }).last();
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Edit" }).click();
+  await card(page, name, "Edit").getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Short description").fill("Edited by the end-to-end suite.");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Edited by the end-to-end suite.")).toBeVisible();
 
   page.once("dialog", (d) => d.accept());
-  await page.locator("div", { has: page.getByRole("heading", { name }) }).last().getByRole("button", { name: "Remove" }).click();
+  await card(page, name, "Remove").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("heading", { name })).toHaveCount(0);
 });
