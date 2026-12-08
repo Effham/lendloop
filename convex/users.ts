@@ -81,3 +81,50 @@ export const setRole = internalMutation({
     return `${user.name} is now ${role}`;
   },
 });
+
+// Right to erasure, run from the CLI or dashboard like setRole. Removes what identifies
+// the person and keeps the rest, so the other party's loan history still reads correctly:
+// name and email are replaced, listings are taken down, open requests are cancelled and
+// free-text notes are cleared. Delete the user in Clerk as well; signing in again starts
+// a fresh account.
+export const erase = internalMutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+    if (!user) throw new ConvexError(`No user with email ${email}.`);
+    const now = Date.now();
+    for (const tool of await ctx.db
+      .query("tools")
+      .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
+      .collect()) {
+      if (!tool.removedAt) await ctx.db.patch(tool._id, { removedAt: now, removedBy: user._id });
+    }
+    const requests = [
+      ...(await ctx.db
+        .query("requests")
+        .withIndex("by_lender", (q) => q.eq("lenderId", user._id))
+        .collect()),
+      ...(await ctx.db
+        .query("requests")
+        .withIndex("by_borrower", (q) => q.eq("borrowerId", user._id))
+        .collect()),
+    ];
+    for (const r of requests) {
+      await ctx.db.patch(r._id, {
+        message: undefined,
+        ...(r.status === "pending" ? { status: "cancelled" as const, decidedAt: now } : {}),
+      });
+    }
+    await ctx.db.patch(user._id, {
+      name: "Former neighbour",
+      email: undefined,
+      tokenIdentifier: `erased|${user._id}`,
+      role: "user",
+      trustedLender: false,
+    });
+    return `Erased ${requests.length} request(s) and the listings of user ${user._id}`;
+  },
+});

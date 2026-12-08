@@ -6,12 +6,15 @@ LendLoop is a tool-lending board for a neighbourhood. Neighbours list tools they
 
 Stack: Next.js 16 (App Router, TypeScript), Clerk for sign-in, Convex for data and backend logic, n8n (self-hosted with Docker) for automation.
 
+![LendLoop landing page: the hero, and a preview of the tool board with an approved loan](docs/landing.png)
+
 - [Local setup](#local-setup)
 - [Environment variables](#environment-variables)
 - [Architecture](#architecture)
 - [Roles and access control](#roles-and-access-control)
 - [The n8n integration](#the-n8n-integration)
 - [Security and data minimisation](#security-and-data-minimisation)
+- [Data protection: what is stored, encrypted and kept](#data-protection-what-is-stored-encrypted-and-kept)
 - [Tests](#tests)
 - [What I'd change for production](PRODUCTION.md)
 
@@ -290,11 +293,57 @@ X-LendLoop-Signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>
 - **Secrets** are only in environment variables (Convex deployment env, `.env` for compose). n8n reads them through `$env`, so the exported JSON has none. `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is what allows that; [PRODUCTION.md](PRODUCTION.md) covers the trade-off.
 - **n8n** listens on `127.0.0.1:5678` only.
 
+## Data protection: what is stored, encrypted and kept
+
+LendLoop holds ordinary personal data (names, email addresses, free-text notes). It holds no special-category or health data. The controls below are matched to that, and the production note says what changes if that stops being true.
+
+### Data inventory
+
+| Data | Where it lives | Who can read it | Kept for |
+| --- | --- | --- | --- |
+| Password, OAuth tokens, sessions | Clerk only. LendLoop never sees or stores them. | Clerk | Clerk's policy |
+| Name, email, Clerk subject id | Convex `users` | Name: first name only, to signed-in users. Email: only the other party of an active approved loan, and admins. | Until erased (below) |
+| Role, Trusted Lender flag | Convex `users` | The user themself; admins | Until erased |
+| Tool listings | Convex `tools` | Name and category: everyone. The rest: signed-in users. | Soft-deleted on removal, so loan history stays readable |
+| Requests, dates, optional note | Convex `requests` | The lender and borrower of that request; admins | Note cleared on erasure |
+| Automation log | Convex `automationEvents` | The two parties; admins | Stores masked emails only (`c***@example.com`) |
+| Accepted webhook signatures | Convex `usedSignatures` | Nobody (internal) | Pruned daily by a cron |
+| Notification and reminder runs | n8n execution history (Docker volume) | Whoever runs n8n | Prune on a schedule in production (see PRODUCTION.md) |
+
+### Encryption
+
+- **In transit:** Clerk and Convex cloud endpoints are HTTPS and WSS only. Calls between Convex and n8n are signed with HMAC-SHA256 (see [Signing](#signing)); in production they also go over HTTPS. Locally everything runs on `localhost` over plain HTTP, which is normal for development and never used for real data.
+- **At rest:** Convex [encrypts all data at rest](https://docs.convex.dev/production/state/) in its cloud. Clerk stores and hashes credentials. n8n encrypts its credential store with `N8N_ENCRYPTION_KEY`. A local Convex backend keeps its data in plain files on your disk: development only.
+- **Deliberately not field-encrypted:** email addresses stay readable inside Convex, because the app looks users up by email and n8n needs the address to send mail. Encrypting the field with a key held by the same backend would add key handling without taking the data out of reach of anyone who can run code there. Minimisation does the protecting instead: emails never reach the browser except for the two parties of an active loan, are masked in logs, and only the fields each workflow needs are sent to n8n.
+- **Secrets** live in environment variables only (Convex env, `.env`, `.env.local`). Git ignores all three. HMAC signatures are compared in constant time.
+
+### Browser protections
+
+Every response carries:
+
+- a Content-Security-Policy: same-origin by default, plus the hosts Clerk's sign-in needs (built by `clerkMiddleware`) and the Convex URL; no plugins, no framing, forms post to the app only;
+- `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Permissions-Policy` that turns off camera, microphone, location and payment;
+- no `X-Powered-By` header.
+
+Check them with `curl -sI http://localhost:3000/`.
+
+### Erasure (right to be forgotten)
+
+```bash
+npx convex run users:erase '{"email":"person@example.com"}'
+```
+
+This replaces the person's name with "Former neighbour", removes their email, takes their listings down, cancels their open requests and clears every free-text note they were part of. Loan records stay, without identifying the person, so the other party's history still makes sense. Delete the user in the Clerk dashboard as well. Like `setRole`, it is an internal function: the CLI or dashboard can run it, the browser cannot. A test covers it.
+
+### Logging
+
+Server logs carry event ids, attempt counts and error reasons. They never include names, emails or notes.
+
 ## Tests
 
-`npm test` runs 24 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
+`npm test` runs 25 tests with vitest and [convex-test](https://docs.convex.dev/testing/convex-test), against the real schema and functions:
 
-- `convex/access.test.ts`: anonymous users get name and category only and cannot write; only owners edit; only owners or admins remove; only the lender approves, declines or marks returned; only the borrower withdraws; no self-borrowing or double-booking; users see only their own requests; admin-only queries and mutations reject users; contact email appears only on an approved loan; the HTTP endpoints reject unsigned, wrongly signed and replayed calls; reminder write-backs are idempotent and stop the loan being listed again that day; unknown request ids are rejected.
+- `convex/access.test.ts`: anonymous users get name and category only and cannot write; only owners edit; only owners or admins remove; only the lender approves, declines or marks returned; only the borrower withdraws; no self-borrowing or double-booking; users see only their own requests; admin-only queries and mutations reject users; contact email appears only on an approved loan; the HTTP endpoints reject unsigned, wrongly signed and replayed calls; reminder write-backs are idempotent and stop the loan being listed again that day; unknown request ids are rejected; erasure removes the person's name, email, listings, open requests and notes, and their old session no longer maps to an account.
 - `convex/hmac.test.ts`: the signature matches a plain Node `crypto` HMAC (what the n8n Code nodes compute); tampered bodies, wrong secrets, mismatched and stale timestamps, and missing secrets or headers all fail.
 - `lib/safe-next.test.ts`: the `?next=` redirect after sign-in keeps same-site paths and refuses anything a browser would treat as another site (`https://…`, `//host`, `/\host`).
 

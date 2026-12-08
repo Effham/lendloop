@@ -146,6 +146,29 @@ describe("admin actions", () => {
   });
 });
 
+describe("erasure", () => {
+  test("erase removes personal data and takes listings down", async () => {
+    const { t, alice, bob, drill } = await setup();
+    const requestId = await bob.mutation(api.requests.create, {
+      toolId: drill,
+      startDate: day(1),
+      endDate: day(2),
+      message: "I live at 12 Elm Street",
+    });
+    await t.mutation(internal.users.erase, { email: "alice@example.com" });
+    const row = await t.run((ctx) => ctx.db.query("users").collect());
+    const erased = row.find((u) => u.name === "Former neighbour")!;
+    expect(erased.email).toBeUndefined();
+    expect(row.some((u) => u.email === "alice@example.com" || u.name.startsWith("alice"))).toBe(false);
+    expect(await bob.query(api.tools.list, {})).toHaveLength(0);
+    const req = await t.run((ctx) => ctx.db.get(requestId));
+    expect(req?.status).toBe("cancelled");
+    expect(req).not.toHaveProperty("message");
+    // The old Clerk session no longer maps to the erased row.
+    expect(await alice.query(api.users.me, {})).toBeNull();
+  });
+});
+
 describe("n8n HTTP endpoints", () => {
   async function signedPost(t: Awaited<ReturnType<typeof setup>>["t"], path: string, body: string, secret = SECRET) {
     const ts = Math.floor(Date.now() / 1000).toString();

@@ -26,7 +26,8 @@ LendLoop is built to run locally and be easy to review. These are the changes I 
 ## Data and privacy
 
 - **Retention**: delete or anonymise finished loans and automation events after a fixed period, and prune n8n execution data on the same schedule, since executions contain names and emails.
-- **Account deletion and export** endpoints.
+- **Erasure on account deletion**: call `users:erase` from a signed Clerk `user.deleted` webhook instead of by hand, and add a data export (a JSON of the person's rows).
+- **If the data became sensitive** (for example health information): field-level encryption with keys in a managed KMS, separate from the database, audit logging of every read, signed data-processing agreements with Clerk, Convex and the email provider, and region pinning.
 - **Neighbourhoods**: today everyone sees every listing. A real deployment would scope listings to a neighbourhood or radius, which also limits who can see first names.
 
 ## Product and scale
