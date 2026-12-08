@@ -59,7 +59,8 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
   const styles = {
     primary: "bg-ink text-white hover:bg-ink-2",
-    secondary: "bg-stone-100 text-ink hover:bg-stone-200",
+    // White with a hairline, so it still reads as a button on the grey cards.
+    secondary: "bg-white text-ink ring-1 ring-stone-200 hover:ring-stone-300 hover:bg-stone-50",
     danger: "bg-red-50 text-red-700 hover:bg-red-100",
   }[variant];
   return (

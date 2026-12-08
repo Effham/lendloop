@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Card,
@@ -25,7 +25,15 @@ function today(offset = 0) {
 }
 
 // The borrow form opens in a small dialog, so the tool grid never changes height.
-function BorrowDialog({ tool, onSent, onClose }: { tool: { _id: Id<"tools">; name: string } | null; onSent: () => void; onClose: () => void }) {
+function BorrowDialog({
+  tool,
+  onSent,
+  onClose,
+}: {
+  tool: { _id: Id<"tools">; name: string } | null;
+  onSent: () => void;
+  onClose: () => void;
+}) {
   const reduce = useReducedMotion();
   useEffect(() => {
     if (!tool) return;
@@ -84,17 +92,41 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
       className="mt-5 space-y-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run(() => create({ toolId, startDate, endDate, message: message || undefined }))) onSent();
+        if (
+          await run(() =>
+            create({
+              toolId,
+              startDate,
+              endDate,
+              message: message || undefined,
+            }),
+          )
+        )
+          onSent();
       }}
     >
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 text-xs text-stone-600">
           From
-          <input type="date" className={`${field} mt-1 block w-full min-w-0`} min={today()} value={startDate} onChange={(e) => setStart(e.target.value)} required />
+          <input
+            type="date"
+            className={`${field} mt-1 block w-full min-w-0`}
+            min={today()}
+            value={startDate}
+            onChange={(e) => setStart(e.target.value)}
+            required
+          />
         </label>
         <label className="min-w-0 text-xs text-stone-600">
           Until
-          <input type="date" className={`${field} mt-1 block w-full min-w-0`} min={startDate} value={endDate} onChange={(e) => setEnd(e.target.value)} required />
+          <input
+            type="date"
+            className={`${field} mt-1 block w-full min-w-0`}
+            min={startDate}
+            value={endDate}
+            onChange={(e) => setEnd(e.target.value)}
+            required
+          />
         </label>
       </div>
       <input
@@ -119,12 +151,18 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
 
 export default function ToolsPage() {
   const [category, setCategory] = useState<Category | undefined>();
-  const tools = useQuery(api.tools.list, { category });
+  // One query for every category, filtered here: switching is instant and the cards can animate.
+  const all = useQuery(api.tools.list, {});
+  const tools = all?.filter((t) => !category || t.category === category);
+  const reduce = useReducedMotion();
   const createTool = useMutation(api.tools.create);
   const [showForm, setShowForm] = useState(false);
-  const [borrowing, setBorrowing] = useState<{ _id: Id<"tools">; name: string } | null>(null);
+  const [borrowing, setBorrowing] = useState<{
+    _id: Id<"tools">;
+    name: string;
+  } | null>(null);
   const [sent, setSent] = useState<Id<"tools"> | null>(null);
-  const closeBorrow = useCallback(() => setBorrowing(null), []);
+  const closeBorrow = () => setBorrowing(null);
 
   return (
     <>
@@ -150,11 +188,19 @@ export default function ToolsPage() {
             key={c ?? "all"}
             onClick={() => setCategory(c)}
             aria-pressed={category === c}
-            className={`rounded-full px-3 py-1 text-sm capitalize ${
-              category === c ? "bg-stone-900 text-white" : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100"
+            className={`relative rounded-full px-3 py-1 text-sm capitalize transition-colors duration-300 ${
+              category === c ? "text-white" : "text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100"
             }`}
           >
-            {c ?? "All"}
+            {category === c && (
+              <motion.span
+                layoutId="category-pill"
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-ink"
+                transition={{ duration: reduce ? 0 : 0.45, ease: [0.4, 0, 0.2, 1] }}
+              />
+            )}
+            <span className="relative">{c ?? "All"}</span>
           </button>
         ))}
       </div>
@@ -165,56 +211,79 @@ export default function ToolsPage() {
         <Empty>No tools in this category yet.</Empty>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {tools.map((t) => (
-            <Card key={t._id}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-semibold">{t.name}</h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
-                    <CategoryTag category={t.category} />
-                    <span className="capitalize">{t.condition}</span>
-                    <span>·</span>
-                    <span>
-                      {t.isMine ? "Your listing" : `Lent by ${t.ownerName}`}
-                      {t.ownerTrusted && (
-                        <span className="ml-1 rounded bg-mint px-1.5 py-0.5 font-medium text-ink">
-                          Trusted Lender
+          <AnimatePresence mode="popLayout" initial={false}>
+            {tools.map((t, i) => (
+              <motion.div
+                key={t._id}
+                layout={!reduce}
+                className="flex"
+                initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.98,
+                  transition: { duration: reduce ? 0 : 0.15 },
+                }}
+                transition={{
+                  duration: reduce ? 0 : 0.35,
+                  ease: [0.22, 1, 0.36, 1],
+                  delay: reduce ? 0 : Math.min(i, 6) * 0.03,
+                }}
+              >
+                <Card className="flex w-full flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-semibold">{t.name}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                        <CategoryTag category={t.category} />
+                        <span className="capitalize">{t.condition}</span>
+                        <span>·</span>
+                        <span>
+                          {t.isMine ? "Your listing" : `Lent by ${t.ownerName}`}
+                          {t.ownerTrusted && (
+                            <span className="ml-1 rounded bg-mint px-1.5 py-0.5 font-medium text-ink">
+                              Trusted Lender
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
+                      </div>
+                    </div>
+                    {t.availability.state === "available" ? (
+                      <span className="shrink-0 rounded-full bg-mint px-2 py-0.5 text-xs font-medium text-ink">
+                        Available
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                        On loan until {formatDate(t.availability.until)}
+                      </span>
+                    )}
                   </div>
-                </div>
-                {t.availability.state === "available" ? (
-                  <span className="shrink-0 rounded-full bg-mint px-2 py-0.5 text-xs font-medium text-ink">
-                    Available
-                  </span>
-                ) : (
-                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                    On loan until {formatDate(t.availability.until)}
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-sm text-stone-600">{t.description}</p>
-              {t.availability.state === "available" && t.availability.nextBooking && (
-                <p className="mt-1 text-xs text-stone-500">Booked from {formatDate(t.availability.nextBooking)}</p>
-              )}
-              {!t.isMine &&
-                (sent === t._id ? (
-                  <p className="mt-3 text-sm font-medium text-mint-deep">Request sent. Track it under My requests.</p>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    className="mt-3"
-                    onClick={() => {
-                      setBorrowing({ _id: t._id, name: t.name });
-                      setSent(null);
-                    }}
-                  >
-                    Request to borrow
-                  </Button>
-                ))}
-            </Card>
-          ))}
+                  <p className="mt-2 text-sm text-stone-600">{t.description}</p>
+                  {t.availability.state === "available" && t.availability.nextBooking && (
+                    <p className="mt-1 text-xs text-stone-500">Booked from {formatDate(t.availability.nextBooking)}</p>
+                  )}
+                  {!t.isMine &&
+                    (sent === t._id ? (
+                      <p className="mt-auto pt-4 text-sm font-medium text-mint-deep">
+                        Request sent. Track it under My requests.
+                      </p>
+                    ) : (
+                      <div className="mt-auto flex justify-end pt-4">
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setBorrowing({ _id: t._id, name: t.name });
+                            setSent(null);
+                          }}
+                        >
+                          Request to borrow →
+                        </Button>
+                      </div>
+                    ))}
+                </Card>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
       <BorrowDialog
