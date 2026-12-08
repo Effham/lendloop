@@ -126,3 +126,11 @@ a.btn:active {
 .spotlight > * > * {
   z-index: 2;
 }
+
+/* Modal scroll lock: the scrollbar's space is kept, so the page never shifts sideways. */
+html {
+  scrollbar-gutter: stable;
+}
+html.modal-open {
+  overflow: hidden;
+}
