@@ -1,0 +1,66 @@
+# Self-hosted n8n for LendLoop.
+#   docker compose up -d                     n8n on http://localhost:5678
+#   docker compose --profile tunnel up -d    also opens a public tunnel, needed
+#                                            only when Convex runs in the cloud
+# Workflows in ./n8n/workflows are imported and published on every start, so
+# the JSON in git is the source of truth. Secrets come from .env, never the JSON.
+
+x-n8n-env: &n8n-env
+  N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+  GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+  TZ: ${GENERIC_TIMEZONE:-UTC}
+  N8N_DIAGNOSTICS_ENABLED: "false"
+  N8N_PERSONALIZATION_ENABLED: "false"
+  # The Code nodes read the shared secret and Convex URL from the environment
+  # and need Node's crypto module for HMAC.
+  N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+  NODE_FUNCTION_ALLOW_BUILTIN: crypto
+  LENDLOOP_WEBHOOK_SECRET: ${LENDLOOP_WEBHOOK_SECRET:?set LENDLOOP_WEBHOOK_SECRET in .env}
+  CONVEX_SITE_URL: ${CONVEX_SITE_URL:?set CONVEX_SITE_URL in .env}
+  # Keep failed and successful runs so every execution can be inspected.
+  EXECUTIONS_DATA_SAVE_ON_ERROR: all
+  EXECUTIONS_DATA_SAVE_ON_SUCCESS: all
+  EXECUTIONS_DATA_PRUNE: "true"
+  EXECUTIONS_DATA_MAX_AGE: "336"
+
+services:
+  n8n-import:
+    image: n8nio/n8n:3.6.0
+    environment: *n8n-env
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - >-
+        n8n import:workflow --separate --input=/workflows &&
+        n8n publish:workflow --id=llErrorWorkflow1 &&
+        n8n publish:workflow --id=llRequestNotify1 &&
+        n8n publish:workflow --id=llOverdueRemind1
+
+  n8n:
+    image: n8nio/n8n:3.6.0
+    restart: unless-stopped
+    depends_on:
+      n8n-import:
+        condition: service_completed_successfully
+    environment:
+      <<: *n8n-env
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678/}
+    ports:
+      - "127.0.0.1:5678:5678"
+    extra_hosts:
+      # Lets n8n reach a local Convex backend at host.docker.internal:3211 on Linux too.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  tunnel:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://n8n:5678
+    depends_on: [n8n]
+
+volumes:
+  n8n_data:
