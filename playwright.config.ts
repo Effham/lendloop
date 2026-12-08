@@ -22,13 +22,16 @@ export default defineConfig({
   },
   projects: [
     { name: "public", testMatch: /public\.spec\.ts/ },
-    // auth.setup.ts creates the Clerk test user if needed, seeds demo data and signs in.
+    // auth.setup.ts creates the Clerk test users if needed, seeds demo data and signs them in.
     { name: "auth", testMatch: /auth\.setup\.ts/ },
+    // A regular user's journeys.
     {
       name: "signed-in",
       testMatch: /signed-in\.spec\.ts/,
       dependencies: ["auth"],
       use: { storageState: "playwright/.clerk/user.json" },
     },
+    // Lender and admin journeys: each test opens one browser session per role.
+    { name: "roles", testMatch: /roles\.spec\.ts/, dependencies: ["auth"] },
   ],
 });

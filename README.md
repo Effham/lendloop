@@ -39,7 +39,9 @@ Steps:
 2. Run `npm install` and `cp .env.example .env.local`.
 3. Clerk: ask me to create a Clerk application with email sign-in, copy its publishable and secret
    keys into .env.local, activate the Convex integration at
-   https://dashboard.clerk.com/apps/setup/convex, and give you the Frontend API URL.
+   https://dashboard.clerk.com/apps/setup/convex, and give you the Frontend API URL. Then add the
+   session token claims from README "2. Clerk" step 4 (ask me to run the clerk CLI command or do
+   it in the dashboard).
 4. Convex: start `npx convex dev --configure new --dev-deployment local` in the background (plain
    `npx convex dev` if a deployment is already configured). If it asks me to log in, hand over.
    Wait until .env.local contains NEXT_PUBLIC_CONVEX_URL.
@@ -78,6 +80,17 @@ cp .env.example .env.local
 1. In the Clerk dashboard, create an application (email sign-in is enough).
 2. Open **Configure > API keys** and copy the publishable key and secret key into `.env.local` as `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
 3. Open the [Convex integration page](https://dashboard.clerk.com/apps/setup/convex), click **Activate Convex integration**, and copy the **Frontend API URL** (it looks like `https://verb-noun-00.clerk.accounts.dev`). You need it in step 3.
+4. Put each user's name and email in the session token, so Convex knows who signed in. Open **Sessions > Customize session token** and set the claims to:
+
+   ```json
+   {
+     "name": "{{user.full_name}}",
+     "email": "{{user.primary_email_address}}",
+     "email_verified": "{{user.email_verified}}"
+   }
+   ```
+
+   Or from the terminal: `npx clerk@latest config patch --json '{"session":{"claims":{"name":"{{user.full_name}}","email":"{{user.primary_email_address}}","email_verified":"{{user.email_verified}}"}}}'`. Without this step everyone appears as "Neighbour", approved loans show no contact email, and `seed:run` / `users:setRole` cannot find you by email.
 
 ### 3. Convex
 
@@ -160,6 +173,7 @@ Use the email you signed in with. Both are internal functions: they can be run f
 - **Port 3000 is taken:** run `npm run dev -- -p 3100` and open <http://localhost:3100>.
 - **Signed in, but the page loads forever or shows no data:** `CLERK_JWT_ISSUER_DOMAIN` on Convex does not match your Clerk Frontend API URL. Check it with `npx convex env get CLERK_JWT_ISSUER_DOMAIN`.
 - **No notification in n8n after a request:** check `npx convex env get N8N_NOTIFY_WEBHOOK_URL`, and that the secret in `.env` equals `npx convex env get LENDLOOP_WEBHOOK_SECRET`. Restart n8n after editing `.env`.
+- **Everyone shows as "Neighbour", or `setRole` says "No user with email":** the Clerk session token is missing the `name` and `email` claims (setup "2. Clerk", step 4). Add them, then sign out and in again.
 - **Google sign-in says "Sign in to Clerk":** normal for a Clerk development app, which uses Clerk's shared Google login. Email sign-in avoids it.
 
 ### Running checks
@@ -397,15 +411,18 @@ Inputs are validated on the server by Convex's argument validators (types, ids, 
 `npm run test:e2e` runs Playwright against the app. It starts `npm run dev` itself, or reuses one already running (set `E2E_BASE_URL` if it is not on port 3000).
 
 - `e2e/public.spec.ts`, always: the landing page shows live tools by name and category only; the sign-in modal opens from the URL, switches to sign-up and closes with Escape; every app page sends signed-out visitors to the modal with the right `next`; the security headers are present.
-- `e2e/signed-in.spec.ts`: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed. Each test cleans up after itself.
+- `e2e/signed-in.spec.ts`: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed.
+- `e2e/roles.spec.ts`, with a lender, a borrower and an admin in separate browser sessions: the lender approves a request, after which both sides see the loan with each other's email (and not before), then marks it returned; the lender declines a request and the borrower sees it declined with no contact details; a lender cannot borrow their own tool; the admin marks a Trusted Lender and the badge appears on their tools; the admin removes another neighbour's listing and it disappears for its owner; the admin sees every section and other neighbours' loans; a regular user has no Admin tab and is refused at `/admin`.
+
+Each test creates its own data with a unique name and removes it at the end, so the suite can run repeatedly.
 
 Nothing has to be prepared by hand. Before the signed-in tests, `e2e/auth.setup.ts`:
 
-1. creates the test user `lendloop+clerk_test@example.com` in **your** Clerk development app if it is not there yet (Clerk never sends real email to `+clerk_test` addresses; set `E2E_CLERK_USER_EMAIL` to use another),
+1. creates two test users in **your** Clerk development app if they are not there yet: `lendloop+clerk_test@example.com` (a regular user) and `lendloop-admin+clerk_test@example.com` (made admin). Clerk never sends real email to `+clerk_test` addresses; `E2E_CLERK_USER_EMAIL` and `E2E_CLERK_ADMIN_EMAIL` override them,
 2. loads the demo data with `npx convex run seed:run` (safe to repeat),
-3. signs the user in through Clerk's Backend API with [`@clerk/testing`](https://clerk.com/docs/guides/development/testing/playwright/overview), so no email code is needed.
+3. signs each user in through Clerk's Backend API with [`@clerk/testing`](https://clerk.com/docs/guides/development/testing/playwright/overview), so no email code is needed, and sets their roles with `users:setRole`.
 
-It uses `CLERK_SECRET_KEY` from `.env.local` and stops if that is not a development key (`sk_test_`), so it can never touch a production Clerk instance. The test user can be deleted from the Clerk dashboard at any time; the next run recreates it.
+It uses `CLERK_SECRET_KEY` from `.env.local` and stops if that is not a development key (`sk_test_`), so it can never touch a production Clerk instance. The test users can be deleted from the Clerk dashboard at any time; the next run recreates them. The signed-in tests need the session token claims from setup "2. Clerk", step 4.
 
 ### Manual integration run
 
