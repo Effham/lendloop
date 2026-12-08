@@ -272,6 +272,18 @@ describe("erasure", () => {
   });
 });
 
+describe("incoming badge", () => {
+  test("counts only pending requests on your own tools", async () => {
+    const { alice, bob, drill } = await setup();
+    expect(await alice.query(api.requests.pendingIncomingCount, {})).toBe(0);
+    const first = await bob.mutation(api.requests.create, { toolId: drill, startDate: day(1), endDate: day(2) });
+    expect(await alice.query(api.requests.pendingIncomingCount, {})).toBe(1);
+    expect(await bob.query(api.requests.pendingIncomingCount, {})).toBe(0); // the borrower's own count is not affected
+    await alice.mutation(api.requests.decline, { requestId: first });
+    expect(await alice.query(api.requests.pendingIncomingCount, {})).toBe(0);
+  });
+});
+
 describe("test data cleanup", () => {
   test("clearTestData deletes only what +clerk_test users made", async () => {
     const { t, alice, drill } = await setup();

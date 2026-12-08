@@ -2,7 +2,7 @@
 
 import { UserButton, useUser } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -27,15 +27,50 @@ function EnsureUser({ children }: { children: ReactNode }) {
   return ready ? <>{children}</> : <Loading />;
 }
 
+// A small mint count on the Incoming requests tab: requests waiting for you. It springs in,
+// the number rolls when it changes, and it goes away at zero. Convex pushes new requests
+// live, so it updates without a refresh.
+function CountBadge({ count }: { count: number }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {count > 0 && (
+        <motion.span
+          key="badge"
+          className="relative ml-2 inline-flex h-5 min-w-5 items-center justify-center overflow-hidden rounded-full bg-mint px-1.5 text-[11px] font-semibold tabular-nums text-ink"
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0, opacity: 0 }}
+          transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 22 }}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={count}
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -10, opacity: 0 }}
+              transition={{ duration: reduce ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {count}
+            </motion.span>
+          </AnimatePresence>
+          <span className="sr-only"> waiting for you</span>
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function Nav() {
   const me = useQuery(api.users.me);
+  const waiting = useQuery(api.requests.pendingIncomingCount) ?? 0;
   const path = usePathname();
   const reduce = useReducedMotion();
   const links = [
     { href: "/tools", label: "All tools" },
     { href: "/listings", label: "My listings" },
     { href: "/requests", label: "My requests" },
-    { href: "/incoming", label: "Incoming requests" },
+    { href: "/incoming", label: "Incoming requests", count: waiting },
     ...(me?.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
   return (
@@ -60,7 +95,10 @@ function Nav() {
                 transition={{ duration: reduce ? 0 : 0.45, ease: [0.4, 0, 0.2, 1] }}
               />
             )}
-            <span className="relative">{l.label}</span>
+            <span className="relative flex items-center">
+              {l.label}
+              {"count" in l && <CountBadge count={l.count ?? 0} />}
+            </span>
           </Link>
         );
       })}

@@ -214,6 +214,19 @@ export const incoming = query({
   },
 });
 
+// The number on the Incoming requests tab: requests on your tools still waiting for you.
+export const pendingIncomingCount = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await requireUser(ctx);
+    const rows = await ctx.db
+      .query("requests")
+      .withIndex("by_lender", (q) => q.eq("lenderId", viewer._id))
+      .collect();
+    return rows.filter((r) => r.status === "pending").length;
+  },
+});
+
 export const allLoans = query({
   args: {},
   handler: async (ctx) => {
