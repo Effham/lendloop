@@ -8,6 +8,7 @@ Stack: Next.js 16 (App Router, TypeScript), Clerk for sign-in, Convex for data a
 
 ![LendLoop landing page: the hero, and a preview of the tool board with an approved loan](docs/landing.png)
 
+- [Set up with an AI coding agent](#set-up-with-an-ai-coding-agent)
 - [Local setup](#local-setup)
 - [Environment variables](#environment-variables)
 - [Architecture](#architecture)
@@ -17,6 +18,40 @@ Stack: Next.js 16 (App Router, TypeScript), Clerk for sign-in, Convex for data a
 - [Data protection: what is stored, encrypted and kept](#data-protection-what-is-stored-encrypted-and-kept)
 - [Tests](#tests)
 - [What I'd change for production](PRODUCTION.md)
+
+## Set up with an AI coding agent
+
+Paste this into Claude Code, Cursor, Codex or a similar agent, opened in a clone of this repository. It follows the steps below and stops whenever a person has to act.
+
+```text
+Set up this repository (LendLoop) so it runs locally, following README.md exactly.
+
+Rules:
+- Never create accounts, sign in, or type passwords or verification codes for me. When a step needs
+  Clerk or Convex sign-in, stop, tell me exactly what to click, and wait for me to say it is done.
+- Use Clerk development keys only (they start with pk_test_ and sk_test_). Never commit .env or
+  .env.local; both are gitignored. Do not print secret values back to me.
+- Run long-lived processes (convex dev, next dev) in the background and keep them running.
+
+Steps:
+1. Check Node.js 20 or newer, npm, and that Docker is running (`docker info`). If anything is
+   missing, tell me what to install and stop.
+2. Run `npm install` and `cp .env.example .env.local`.
+3. Clerk: ask me to create a Clerk application with email sign-in, copy its publishable and secret
+   keys into .env.local, activate the Convex integration at
+   https://dashboard.clerk.com/apps/setup/convex, and give you the Frontend API URL.
+4. Convex: start `npx convex dev --configure new --dev-deployment local` in the background (plain
+   `npx convex dev` if a deployment is already configured). If it asks me to log in, hand over.
+   Wait until .env.local contains NEXT_PUBLIC_CONVEX_URL.
+5. Set the three Convex environment variables from README step 3, using the Frontend API URL.
+6. Write .env and start n8n exactly as in README step 4. Confirm http://localhost:5678 responds.
+7. Start `npm run dev` in the background and confirm http://localhost:3000 returns 200.
+8. Ask me to open http://localhost:3000, sign in once with my email, and tell you that email.
+   Then run the seed and setRole commands from README step 5 with it.
+9. Run `npm test`, `npm run lint` and `npx tsc --noEmit` and report the results.
+10. Report: the URLs, each step's result, and any error quoted exactly. For failures, check the
+    README section "If something goes wrong" first.
+```
 
 ## Local setup
 
@@ -103,6 +138,8 @@ npx convex run seed:run '{"email":"you@example.com"}'
 # make yourself an admin
 npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
 ```
+
+**What the demo data is.** The seed (`convex/seed.ts`) creates three made-up neighbours, Alice, Ben and Chloe (with `@example.com` emails), eight tools they lend, and four requests between them, so some tools show as on loan or booked. With your email it also gives you two listings (an extension ladder and a pressure washer), a pending request from Chloe on your ladder, and an overdue loan of Chloe's camping stove. Running it again is safe: it reuses existing seed users and tools. Everything on the board is real data in Convex; anything you list appears alongside it. The board on the landing page's hero is a static illustration; the "Tools on the board now" list below it is live.
 
 Use the email you signed in with. Both are internal functions: they can be run from the CLI or the Convex dashboard, never from the browser.
 
