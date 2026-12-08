@@ -31,7 +31,7 @@ export function RequestCard({
           {r.counterpartEmail && (
             <p className="mt-1 text-sm text-stone-600">
               Contact:{" "}
-              <a className="text-emerald-700 hover:underline" href={`mailto:${r.counterpartEmail}`}>
+              <a className="text-ink underline decoration-mint-deep/40 underline-offset-4 hover:underline" href={`mailto:${r.counterpartEmail}`}>
                 {r.counterpartEmail}
               </a>
             </p>

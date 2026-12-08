@@ -58,20 +58,20 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" }) {
   const styles = {
-    primary: "bg-emerald-700 text-white hover:bg-emerald-800",
-    secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100",
-    danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
+    primary: "bg-ink text-white hover:bg-ink-2",
+    secondary: "bg-stone-100 text-ink hover:bg-stone-200",
+    danger: "bg-red-50 text-red-700 hover:bg-red-100",
   }[variant];
   return (
     <button
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`min-h-10 rounded-xl px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
       {...props}
     />
   );
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-stone-200 bg-white p-4 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl bg-stone-100 p-5 ${className}`}>{children}</div>;
 }
 
 export function ErrorText({ error }: { error: string | null }) {
@@ -84,7 +84,7 @@ export function ErrorText({ error }: { error: string | null }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-stone-300 p-8 text-center text-stone-500">{children}</p>;
+  return <p className="rounded-2xl border border-dashed border-stone-300 p-10 text-center text-stone-500">{children}</p>;
 }
 
 export function Loading() {
@@ -93,20 +93,20 @@ export function Loading() {
 
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+      <h1 className="text-3xl sm:text-4xl">{title}</h1>
       {children}
     </div>
   );
 }
 
 export function CategoryTag({ category }: { category: string }) {
-  return <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 capitalize">{category}</span>;
+  return <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-stone-600 ring-1 ring-stone-200">{category}</span>;
 }
 
 const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
-  approved: "bg-emerald-100 text-emerald-800",
+  approved: "bg-mint text-ink",
   declined: "bg-stone-200 text-stone-700",
   cancelled: "bg-stone-200 text-stone-700",
   returned: "bg-sky-100 text-sky-800",
@@ -116,7 +116,7 @@ const STATUS_STYLES: Record<string, string> = {
 export function StatusBadge({ status, overdue }: { status: string; overdue?: boolean }) {
   const key = overdue ? "overdue" : status;
   const label = overdue ? "Overdue" : status === "approved" ? "On loan" : status;
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[key]}`}>{label}</span>;
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[key]}`}>{label}</span>;
 }
 
 type Activity = { kind: string; status: string; detail: string | null; at: number };
@@ -138,10 +138,10 @@ function describe(a: Activity): string {
 export function ActivityList({ activity }: { activity: Activity[] }) {
   if (activity.length === 0) return null;
   return (
-    <ul className="mt-3 space-y-1 border-t border-stone-100 pt-3 text-xs text-stone-500">
+    <ul className="mt-3 space-y-1 border-t border-stone-200 pt-3 font-mono text-[11px] text-stone-500">
       {activity.map((a, i) => (
         <li key={i} className="flex items-center gap-2" title={a.detail ?? undefined}>
-          <span className={`h-1.5 w-1.5 rounded-full ${a.status === "sent" ? "bg-emerald-500" : "bg-red-500"}`} />
+          <span className={`h-1.5 w-1.5 rounded-full ${a.status === "sent" ? "bg-mint0" : "bg-red-500"}`} />
           {describe(a)} {timeAgo(a.at)}
         </li>
       ))}
@@ -166,7 +166,7 @@ export function ToolForm({
     initial ?? { name: "", category: "power tools", condition: "good", description: "" },
   );
   const { busy, error, run } = useAction();
-  const field = "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm";
+  const field = "mt-1 min-h-10 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
   return (
     <form
       className="grid gap-3 sm:grid-cols-2"

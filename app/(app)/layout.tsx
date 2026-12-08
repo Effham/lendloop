@@ -5,6 +5,7 @@ import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } fr
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Logo } from "@/components/Logo";
 import { Loading } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 
@@ -34,18 +35,22 @@ function Nav() {
     ...(me?.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
   return (
-    <nav className="flex flex-wrap gap-1">
-      {links.map((l) => (
-        <Link
-          key={l.href}
-          href={l.href}
-          className={`rounded-lg px-3 py-1.5 text-sm ${
-            path.startsWith(l.href) ? "bg-emerald-50 font-medium text-emerald-800" : "text-stone-600 hover:bg-stone-100"
-          }`}
-        >
-          {l.label}
-        </Link>
-      ))}
+    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+      {links.map((l) => {
+        const active = path.startsWith(l.href);
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm transition-colors ${
+              active ? "bg-ink text-white" : "text-stone-600 hover:bg-stone-100 hover:text-ink"
+            }`}
+          >
+            {l.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -53,24 +58,24 @@ function Nav() {
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            Lend<span className="text-emerald-700">Loop</span>
-          </Link>
-          <Authenticated>
-            <Nav />
-          </Authenticated>
+      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-3 md:grid-cols-[auto_1fr_auto]">
+          <Logo />
+          <div className="order-3 col-span-2 min-w-0 md:order-none md:col-span-1">
+            <Authenticated>
+              <Nav />
+            </Authenticated>
+          </div>
           <UserButton />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
+      <main className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
         <AuthLoading>
           <Loading />
         </AuthLoading>
         <Unauthenticated>
           <SignInButton mode="modal">
-            <button className="rounded-lg bg-emerald-700 px-4 py-2 text-white">Sign in to continue</button>
+            <button className="min-h-11 rounded-xl bg-ink px-5 py-2 font-medium text-white hover:bg-ink-2">Sign in to continue</button>
           </SignInButton>
         </Unauthenticated>
         <Authenticated>

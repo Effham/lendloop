@@ -29,7 +29,7 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
   const [endDate, setEnd] = useState(today(3));
   const [message, setMessage] = useState("");
   const { busy, error, run } = useAction();
-  const field = "rounded-lg border border-stone-300 px-2 py-1.5 text-sm";
+  const field = "min-h-10 rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
   return (
     <form
       className="mt-3 space-y-2 border-t border-stone-100 pt-3"
@@ -127,7 +127,7 @@ export default function ToolsPage() {
                     <span>
                       {t.isMine ? "Your listing" : `Lent by ${t.ownerName}`}
                       {t.ownerTrusted && (
-                        <span className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-800">
+                        <span className="ml-1 rounded bg-mint px-1.5 py-0.5 font-medium text-ink">
                           Trusted Lender
                         </span>
                       )}
@@ -135,7 +135,7 @@ export default function ToolsPage() {
                   </div>
                 </div>
                 {t.availability.state === "available" ? (
-                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                  <span className="shrink-0 rounded-full bg-mint px-2 py-0.5 text-xs font-medium text-ink">
                     Available
                   </span>
                 ) : (
@@ -159,7 +159,7 @@ export default function ToolsPage() {
                     }}
                   />
                 ) : sent === t._id ? (
-                  <p className="mt-3 text-sm text-emerald-700">Request sent. Track it under My requests.</p>
+                  <p className="mt-3 text-sm font-medium text-mint-deep">Request sent. Track it under My requests.</p>
                 ) : (
                   <Button
                     variant="secondary"

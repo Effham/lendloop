@@ -1,9 +1,128 @@
 @import "tailwindcss";
 
+/* Palette and type dealt by tasteskill 2.5 (white-mint-tiles, Host Grotesk + JetBrains Mono).
+   The neutral scale replaces Tailwind's warm stone greys so every page picks it up. */
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-host), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Menlo, monospace;
+
+  --color-ink: #232323;
+  --color-ink-2: #000000;
+  --color-mint: #a1ffcb;
+  --color-mint-soft: #e3fff0;
+  --color-mint-deep: #0f7a45;
+
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f3f3f3;
+  --color-stone-200: #e6e6e6;
+  --color-stone-300: #d4d4d4;
+  --color-stone-400: #a4a4a4;
+  --color-stone-500: #686868;
+  --color-stone-600: #555555;
+  --color-stone-700: #3d3d3d;
+  --color-stone-800: #2c2c2c;
+  --color-stone-900: #232323;
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+/* Quiet micro-interactions: buttons step on hover and press on click, linked cards lift 2px. */
+button:not(:disabled),
+a.btn {
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+button:not(:disabled):hover,
+a.btn:hover {
+  transform: translateY(-1px);
+}
+button:not(:disabled):active,
+a.btn:active {
+  transform: translateY(0) scale(0.98);
+}
+.lift {
+  transition:
+    transform 200ms ease,
+    background-color 200ms ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Hero entrance: once on load. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.enter {
+  animation: enter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.enter-2 {
+  animation-delay: 120ms;
+}
+.enter-3 {
+  animation-delay: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Cursor spotlight (tasteskill moment): light and dot grid at --mo-x/--mo-y, resting top right. */
+@property --mo-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 72%;
+}
+@property --mo-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 28%;
+}
+.spotlight {
+  transition:
+    --mo-x 400ms ease-out,
+    --mo-y 400ms ease-out;
+}
+.spotlight::before,
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.spotlight::before {
+  background: radial-gradient(420px circle at var(--mo-x) var(--mo-y), rgb(255 255 255 / 0.7), transparent 72%);
+}
+.spotlight::after {
+  background-image: radial-gradient(circle, rgb(35 35 35 / 0.3) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(380px circle at var(--mo-x) var(--mo-y), #000, transparent 72%);
+}
+.spotlight > * > * {
+  z-index: 2;
 }
