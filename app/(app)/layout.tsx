@@ -2,6 +2,7 @@
 
 import { UserButton } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated, useMutation, useQuery } from "convex/react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -28,6 +29,7 @@ function EnsureUser({ children }: { children: ReactNode }) {
 function Nav() {
   const me = useQuery(api.users.me);
   const path = usePathname();
+  const reduce = useReducedMotion();
   const links = [
     { href: "/tools", label: "All tools" },
     { href: "/listings", label: "My listings" },
@@ -44,11 +46,20 @@ function Nav() {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm transition-colors ${
-              active ? "bg-ink text-white" : "text-stone-600 hover:bg-stone-100 hover:text-ink"
+            className={`relative flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm transition-colors duration-300 ${
+              active ? "text-white" : "text-stone-600 hover:bg-stone-100 hover:text-ink"
             }`}
           >
-            {l.label}
+            {/* One pill shared by all links: Motion slides it to the active one. */}
+            {active && (
+              <motion.span
+                layoutId="nav-pill"
+                aria-hidden
+                className="absolute inset-0 rounded-full bg-ink"
+                transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+              />
+            )}
+            <span className="relative">{l.label}</span>
           </Link>
         );
       })}

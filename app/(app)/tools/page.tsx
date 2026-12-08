@@ -38,18 +38,18 @@ function BorrowForm({ toolId, onSent, onCancel }: { toolId: Id<"tools">; onSent:
         if (await run(() => create({ toolId, startDate, endDate, message: message || undefined }))) onSent();
       }}
     >
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="text-xs text-stone-600">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0 text-xs text-stone-600">
           From
-          <input type="date" className={`${field} block`} min={today()} value={startDate} onChange={(e) => setStart(e.target.value)} required />
+          <input type="date" className={`${field} mt-1 block w-full min-w-0`} min={today()} value={startDate} onChange={(e) => setStart(e.target.value)} required />
         </label>
-        <label className="text-xs text-stone-600">
+        <label className="min-w-0 text-xs text-stone-600">
           Until
-          <input type="date" className={`${field} block`} min={startDate} value={endDate} onChange={(e) => setEnd(e.target.value)} required />
+          <input type="date" className={`${field} mt-1 block w-full min-w-0`} min={startDate} value={endDate} onChange={(e) => setEnd(e.target.value)} required />
         </label>
       </div>
       <input
-        className={`${field} w-full`}
+        className={`${field} block w-full min-w-0`}
         maxLength={300}
         placeholder="Optional note to the lender"
         value={message}
@@ -114,7 +114,7 @@ export default function ToolsPage() {
       ) : tools.length === 0 ? (
         <Empty>No tools in this category yet.</Empty>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           {tools.map((t) => (
             <Card key={t._id}>
               <div className="flex items-start justify-between gap-2">
