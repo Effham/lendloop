@@ -17,17 +17,22 @@ Stack: Next.js 16 (App Router, TypeScript), Clerk for sign-in, Convex for data a
 
 ## Local setup
 
-You need Node 20+, npm, Docker, a free [Clerk](https://clerk.com) account and a free [Convex](https://convex.dev) account.
+Setup takes about 15 minutes. You need:
+
+- [Node.js](https://nodejs.org) 20 or newer (npm comes with it)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running
+- a free [Clerk](https://clerk.com) account (sign-in) and a free [Convex](https://convex.dev) account (database and backend)
+
+Run every command from the project folder.
 
 ### 1. Install
 
 ```bash
 npm install
 cp .env.example .env.local
-cp .env.example .env
 ```
 
-`.env.local` is read by Next.js and `.env` by docker compose. Each one only needs its own section filled in.
+`.env.local` holds the web app's settings. Step 4 writes `.env`, which holds n8n's.
 
 ### 2. Clerk
 
@@ -53,15 +58,17 @@ npx convex env set N8N_NOTIFY_WEBHOOK_URL http://localhost:5678/webhook/lendloop
 
 ### 4. n8n
 
-Put the same webhook secret into `.env` for docker compose, plus an encryption key for n8n's own credential store:
+This writes `.env` with the same webhook secret Convex has, plus an encryption key for n8n's own credential store, then starts n8n:
 
 ```bash
-echo "LENDLOOP_WEBHOOK_SECRET=$(npx convex env get LENDLOOP_WEBHOOK_SECRET)" >> .env
-echo "N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env
+cat > .env <<EOF
+LENDLOOP_WEBHOOK_SECRET=$(npx convex env get LENDLOOP_WEBHOOK_SECRET)
+N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)
+CONVEX_SITE_URL=http://host.docker.internal:3211
+GENERIC_TIMEZONE=UTC
+EOF
 docker compose up -d
 ```
-
-(Remove the empty `LENDLOOP_WEBHOOK_SECRET=` and `N8N_ENCRYPTION_KEY=` lines copied from the example first, or edit the values in place.)
 
 On every start, a one-shot `n8n-import` container imports the three workflows from `n8n/workflows/` and publishes them, so the JSON in this repository is the source of truth. Open <http://localhost:5678> and create the local owner account to look at the workflows and their executions.
 
@@ -84,7 +91,7 @@ Then set `N8N_NOTIFY_WEBHOOK_URL` on Convex to `https://<tunnel>/webhook/lendloo
 npm run dev
 ```
 
-Open <http://localhost:3000>, sign in once (this creates your user row in Convex), then:
+Open <http://localhost:3000> and sign in once with your email (Clerk emails you a code). This creates your user in Convex. Then, in another terminal:
 
 ```bash
 # demo neighbours, tools and loans, plus a pending request on your tools and an overdue loan you borrowed
@@ -104,6 +111,15 @@ Use the email you signed in with. Both are internal functions: they can be run f
 - **My requests**: the seeded camping stove loan is overdue. In n8n, open "LendLoop: daily overdue reminders" and click **Execute workflow** (the manual trigger runs the same path as the 09:00 schedule). The loan then shows "Overdue reminder sent just now". Run it again: no second reminder is sent the same day.
 - **Admin**: mark a neighbour as a Trusted Lender (a badge appears on their tools), remove any listing, see every loan, and see automation failures.
 - To see the failure path, `docker compose stop n8n` and make a request. Convex retries with backoff and, after the last attempt, the failure shows on the request and on the admin page. Errors inside n8n runs go to the error workflow, which also reports to the admin page.
+
+### If something goes wrong
+
+- **`docker compose up` fails to connect:** Docker Desktop is not running. Open it and try again.
+- **n8n exits with "Mismatching encryption keys":** `N8N_ENCRYPTION_KEY` changed after the first start. Run `docker compose down -v`, then `docker compose up -d`.
+- **Port 3000 is taken:** run `npm run dev -- -p 3100` and open <http://localhost:3100>.
+- **Signed in, but the page loads forever or shows no data:** `CLERK_JWT_ISSUER_DOMAIN` on Convex does not match your Clerk Frontend API URL. Check it with `npx convex env get CLERK_JWT_ISSUER_DOMAIN`.
+- **No notification in n8n after a request:** check `npx convex env get N8N_NOTIFY_WEBHOOK_URL`, and that the secret in `.env` equals `npx convex env get LENDLOOP_WEBHOOK_SECRET`. Restart n8n after editing `.env`.
+- **Google sign-in says "Sign in to Clerk":** normal for a Clerk development app, which uses Clerk's shared Google login. Email sign-in avoids it.
 
 ### Running checks
 
