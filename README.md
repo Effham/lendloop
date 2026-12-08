@@ -65,6 +65,8 @@ docker compose up -d
 
 On every start, a one-shot `n8n-import` container imports the three workflows from `n8n/workflows/` and publishes them, so the JSON in this repository is the source of truth. Open <http://localhost:5678> and create the local owner account to look at the workflows and their executions.
 
+n8n saves its encryption key in the `n8n_data` volume on first start. If you change `N8N_ENCRYPTION_KEY` later, n8n refuses to start with "Mismatching encryption keys"; reset the volume with `docker compose down -v`.
+
 `CONVEX_SITE_URL` in `.env` defaults to `http://host.docker.internal:3211`, which is where n8n reaches a local Convex backend from inside the container.
 
 **If you chose a cloud Convex deployment instead**, Convex cannot reach `localhost`. Start the tunnel profile, which runs a Cloudflare quick tunnel and prints a public `https://….trycloudflare.com` URL:
