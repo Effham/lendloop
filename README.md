@@ -48,7 +48,8 @@ Steps:
 7. Start `npm run dev` in the background and confirm http://localhost:3000 returns 200.
 8. Ask me to open http://localhost:3000, sign in once with my email, and tell you that email.
    Then run the seed and setRole commands from README step 5 with it.
-9. Run `npm test`, `npm run lint` and `npx tsc --noEmit` and report the results.
+9. Run `npm test`, `npm run test:e2e`, `npm run lint` and `npx tsc --noEmit` and report the
+   results. The end-to-end setup creates a `+clerk_test` user in my Clerk development app.
 10. Report: the URLs, each step's result, and any error quoted exactly. For failures, check the
     README section "If something goes wrong" first.
 ```
@@ -396,15 +397,15 @@ Inputs are validated on the server by Convex's argument validators (types, ids, 
 `npm run test:e2e` runs Playwright against the app. It starts `npm run dev` itself, or reuses one already running (set `E2E_BASE_URL` if it is not on port 3000).
 
 - `e2e/public.spec.ts`, always: the landing page shows live tools by name and category only; the sign-in modal opens from the URL, switches to sign-up and closes with Escape; every app page sends signed-out visitors to the modal with the right `next`; the security headers are present.
-- `e2e/signed-in.spec.ts`, when a test user is configured: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed. Each test cleans up after itself.
+- `e2e/signed-in.spec.ts`: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed. Each test cleans up after itself.
 
-To run the signed-in part:
+Nothing has to be prepared by hand. Before the signed-in tests, `e2e/auth.setup.ts`:
 
-1. In the Clerk dashboard, under **Users**, create a user with an email such as `you+clerk_test@example.com` (`+clerk_test` addresses never receive real email).
-2. Load the demo data so there are tools to borrow: `npx convex run seed:run`.
-3. Run `E2E_CLERK_USER_EMAIL=you+clerk_test@example.com npm run test:e2e`.
+1. creates the test user `lendloop+clerk_test@example.com` in **your** Clerk development app if it is not there yet (Clerk never sends real email to `+clerk_test` addresses; set `E2E_CLERK_USER_EMAIL` to use another),
+2. loads the demo data with `npx convex run seed:run` (safe to repeat),
+3. signs the user in through Clerk's Backend API with [`@clerk/testing`](https://clerk.com/docs/guides/development/testing/playwright/overview), so no email code is needed.
 
-The setup signs that user in through Clerk's Backend API with [`@clerk/testing`](https://clerk.com/docs/guides/development/testing/playwright/overview), so no email code is needed. It uses `CLERK_SECRET_KEY` from `.env.local`. Use a development instance only.
+It uses `CLERK_SECRET_KEY` from `.env.local` and stops if that is not a development key (`sk_test_`), so it can never touch a production Clerk instance. The test user can be deleted from the Clerk dashboard at any time; the next run recreates it.
 
 ### Manual integration run
 

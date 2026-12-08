@@ -6,8 +6,6 @@ import { existsSync } from "node:fs";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
-// Signed-in tests need a Clerk test user. Without one, only the public tests run.
-const signedIn = !!process.env.E2E_CLERK_USER_EMAIL;
 
 export default defineConfig({
   testDir: "e2e",
@@ -24,16 +22,13 @@ export default defineConfig({
   },
   projects: [
     { name: "public", testMatch: /public\.spec\.ts/ },
-    ...(signedIn
-      ? [
-          { name: "auth", testMatch: /auth\.setup\.ts/ },
-          {
-            name: "signed-in",
-            testMatch: /signed-in\.spec\.ts/,
-            dependencies: ["auth"],
-            use: { storageState: "playwright/.clerk/user.json" },
-          },
-        ]
-      : []),
+    // auth.setup.ts creates the Clerk test user if needed, seeds demo data and signs in.
+    { name: "auth", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "signed-in",
+      testMatch: /signed-in\.spec\.ts/,
+      dependencies: ["auth"],
+      use: { storageState: "playwright/.clerk/user.json" },
+    },
   ],
 });
