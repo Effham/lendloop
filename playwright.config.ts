@@ -23,7 +23,9 @@ export default defineConfig({
   projects: [
     { name: "public", testMatch: /public\.spec\.ts/ },
     // auth.setup.ts creates the Clerk test users if needed, seeds demo data and signs them in.
-    { name: "auth", testMatch: /auth\.setup\.ts/ },
+    { name: "auth", testMatch: /auth\.setup\.ts/, teardown: "cleanup" },
+    // Runs once every test that needs a signed-in user has finished.
+    { name: "cleanup", testMatch: /cleanup\.teardown\.ts/ },
     // A regular user's journeys.
     {
       name: "signed-in",

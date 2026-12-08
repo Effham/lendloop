@@ -168,17 +168,49 @@ export const run = internalMutation({
   },
 });
 
-// End-to-end tests name their tools "E2E …" and remove them when done. A run that crashes midway
-// leaves some behind; the test setup calls this first so they never show to anyone.
-export const removeE2ETools = internalMutation({
+// Deletes everything the end-to-end test users made: their listings, every request they
+// lent or borrowed, and the automation events for those requests. Only accounts with a
+// "+clerk_test" address are touched; Clerk reserves those for testing and never emails them,
+// so no real neighbour's data can match. The test suite runs it before and after each run,
+// so the admin page never fills up with test leftovers. The user rows stay (sessions need them).
+export const clearTestData = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const active = await ctx.db
-      .query("tools")
-      .withIndex("by_removed", (q) => q.eq("removedAt", undefined))
-      .collect();
-    const leftovers = active.filter((t) => t.name.startsWith("E2E "));
-    for (const t of leftovers) await ctx.db.patch(t._id, { removedAt: Date.now() });
-    return leftovers.length;
+    const testers = (await ctx.db.query("users").collect()).filter((u) => u.email?.includes("+clerk_test@"));
+    const deleteRequest = async (id: Id<"requests">) => {
+      const events = await ctx.db
+        .query("automationEvents")
+        .withIndex("by_request", (q) => q.eq("requestId", id))
+        .collect();
+      for (const e of events) await ctx.db.delete(e._id);
+      await ctx.db.delete(id);
+    };
+    let tools = 0;
+    let requests = 0;
+    for (const u of testers) {
+      for (const index of ["by_lender", "by_borrower"] as const) {
+        const field = index === "by_lender" ? "lenderId" : "borrowerId";
+        const rows = await ctx.db
+          .query("requests")
+          .withIndex(index, (q) => q.eq(field, u._id))
+          .collect();
+        for (const r of rows) {
+          if (await ctx.db.get(r._id)) {
+            await deleteRequest(r._id);
+            requests++;
+          }
+        }
+      }
+      const owned = await ctx.db
+        .query("tools")
+        .withIndex("by_owner", (q) => q.eq("ownerId", u._id))
+        .collect();
+      for (const t of owned) {
+        await ctx.db.delete(t._id);
+        tools++;
+      }
+      if (u.trustedLender) await ctx.db.patch(u._id, { trustedLender: false });
+    }
+    return { tools, requests };
   },
 });

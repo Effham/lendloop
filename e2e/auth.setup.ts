@@ -33,7 +33,7 @@ setup("prepare the test users and demo data", async () => {
     }
   }
   convex("seed:run");
-  convex("seed:removeE2ETools"); // leftovers from a run that crashed before cleaning up
+  convex("seed:clearTestData"); // start clean, even after a run that crashed midway
   await clerkSetup();
 });
 
@@ -54,7 +54,7 @@ setup("sign in the regular user", async ({ page }) => {
 setup("sign in the admin", async ({ page }) => {
   await signIn(page, ADMIN.email);
   convex("users:setRole", JSON.stringify({ email: ADMIN.email, role: "admin" }));
-  await page.reload();
+  // No reload: Convex pushes the new role to the open page, and the Admin tab appears.
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" })).toBeVisible();
   await page.context().storageState({ path: ADMIN.state });
 });

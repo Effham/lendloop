@@ -416,7 +416,7 @@ Inputs are validated on the server by Convex's argument validators (types, ids, 
 - `e2e/signed-in.spec.ts`: the header nav reaches every page; the category filter shows only that category; the borrow dialog closes with Escape and the browser blocks an end date before the start; a request is sent, shows as pending under My requests and is withdrawn; a tool is listed, edited and removed; a name the server rejects shows its message under the Name field and clears on edit.
 - `e2e/roles.spec.ts`, with a lender, a borrower and an admin in separate browser sessions: the lender approves a request, after which both sides see the loan with each other's email (and not before), then marks it returned; the lender declines a request and the borrower sees it declined with no contact details; a lender cannot borrow their own tool; the admin marks a Trusted Lender and the badge appears on their tools; the admin removes another neighbour's listing and it disappears for its owner; the admin sees every section and other neighbours' loans; a regular user has no Admin tab and is sent back from `/admin` with a "not authorised" toast.
 
-Each test creates its own data with a unique name and removes it at the end, so the suite can run repeatedly.
+Each test creates its own data with a unique name. Before and after every run, `seed:clearTestData` deletes everything the two test users made (their listings, every request they lent or borrowed, and those requests' automation events). It only touches `+clerk_test` accounts, so the admin page and loan lists show only real and demo data, and the suite can run again and again.
 
 Nothing has to be prepared by hand. Before the signed-in tests, `e2e/auth.setup.ts`:
 

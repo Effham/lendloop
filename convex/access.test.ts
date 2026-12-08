@@ -272,6 +272,22 @@ describe("erasure", () => {
   });
 });
 
+describe("test data cleanup", () => {
+  test("clearTestData deletes only what +clerk_test users made", async () => {
+    const { t, alice, drill } = await setup();
+    const tester = t.withIdentity({ tokenIdentifier: "test|e2e", name: "Test Neighbour", email: "lendloop+clerk_test@example.com" });
+    await tester.mutation(api.users.ensure, {});
+    const own = await tester.mutation(api.tools.create, { name: "E2E rake", category: "garden", condition: "good", description: "x" });
+    const borrowed = await tester.mutation(api.requests.create, { toolId: drill, startDate: day(1), endDate: day(2) });
+    const lent = await alice.mutation(api.requests.create, { toolId: own, startDate: day(1), endDate: day(2) });
+
+    expect(await t.mutation(internal.seed.clearTestData, {})).toEqual({ tools: 1, requests: 2 });
+    for (const id of [own, borrowed, lent]) expect(await t.run((ctx) => ctx.db.get(id))).toBeNull();
+    // Alice's own listing is untouched.
+    expect(await t.run((ctx) => ctx.db.get(drill))).not.toBeNull();
+  });
+});
+
 describe("n8n HTTP endpoints", () => {
   async function signedPost(t: Awaited<ReturnType<typeof setup>>["t"], path: string, body: string, secret = SECRET) {
     const ts = Math.floor(Date.now() / 1000).toString();
