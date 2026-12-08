@@ -167,3 +167,18 @@ export const run = internalMutation({
     return `Seeded demo data and wired in ${email}: 2 listings, 1 incoming request, 1 overdue loan.`;
   },
 });
+
+// End-to-end tests name their tools "E2E …" and remove them when done. A run that crashes midway
+// leaves some behind; the test setup calls this first so they never show to anyone.
+export const removeE2ETools = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const active = await ctx.db
+      .query("tools")
+      .withIndex("by_removed", (q) => q.eq("removedAt", undefined))
+      .collect();
+    const leftovers = active.filter((t) => t.name.startsWith("E2E "));
+    for (const t of leftovers) await ctx.db.patch(t._id, { removedAt: Date.now() });
+    return leftovers.length;
+  },
+});

@@ -33,6 +33,7 @@ setup("prepare the test users and demo data", async () => {
     }
   }
   convex("seed:run");
+  convex("seed:removeE2ETools"); // leftovers from a run that crashed before cleaning up
   await clerkSetup();
 });
 
