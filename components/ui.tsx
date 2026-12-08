@@ -101,8 +101,20 @@ export function Empty({ title, children }: { title?: string; children: ReactNode
   );
 }
 
+// The logo's loop, with an arc running round it. Fades in after 200 ms so quick loads don't flash.
 export function Loading() {
-  return <p className="text-stone-500">Loading…</p>;
+  return (
+    <div role="status" className="loader flex flex-col items-center justify-center gap-4 py-24">
+      <span aria-hidden className="relative grid h-14 w-14 place-items-center">
+        <span className="absolute inset-0 rounded-full border-2 border-mint-soft" />
+        <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-ink [animation-duration:0.9s]" />
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-mint">
+          <span className="h-3.5 w-3.5 rounded-full border-2 border-ink" />
+        </span>
+      </span>
+      <span className="font-mono text-xs tracking-widest text-stone-500 uppercase">Loading</span>
+    </div>
+  );
 }
 
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {

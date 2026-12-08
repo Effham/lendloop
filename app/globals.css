@@ -140,3 +140,7 @@ html.modal-open {
 @keyframes twinkle { 50% { opacity: 0.25; transform: scale(0.8); } }
 .float { animation: float 4s ease-in-out infinite; }
 .twinkle { animation: twinkle 2.4s ease-in-out infinite; transform-origin: 84px 34px; transform-box: view-box; }
+
+/* Loader fades in late, so fast loads never flash it. */
+@keyframes loader-in { from { opacity: 0; } to { opacity: 1; } }
+.loader { animation: loader-in 0.3s ease 0.2s both; }
