@@ -50,6 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Toaster
               position="top-right"
               richColors
+              // Below the sticky header, so a toast never covers the nav or the account button.
+              offset={{ top: 84, right: 24 }}
+              mobileOffset={{ top: 144 }}
               toastOptions={{ style: { fontFamily: "var(--font-host), system-ui, sans-serif", borderRadius: "0.75rem" } }}
             />
           </ConvexClientProvider>

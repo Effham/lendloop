@@ -39,7 +39,7 @@ function Nav() {
     ...(me?.role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
   return (
-    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+    <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
       {links.map((l) => {
         const active = path.startsWith(l.href);
         return (

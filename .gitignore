@@ -54,3 +54,6 @@ next-env.d.ts
 /playwright/.clerk/
 /playwright-report/
 /test-results/
+
+# Playwright MCP browser session artifacts
+/.playwright-mcp/
