@@ -1,23 +1,17 @@
 "use client";
 
-import { SignInButton } from "@clerk/nextjs";
-import { Authenticated, Unauthenticated, useQuery } from "convex/react";
+import { Authenticated, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type PointerEvent, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
+import { SignInSlot } from "@/components/SignInSlot";
 import { CategoryTag, Loading } from "@/components/ui";
 import { api } from "@/convex/_generated/api";
 
 function PrimaryAction() {
   return (
     <>
-      <Unauthenticated>
-        <SignInButton mode="modal" forceRedirectUrl="/tools">
-          <button className="min-h-12 rounded-xl bg-ink px-6 font-medium text-white hover:bg-ink-2">
-            Sign in to lend or borrow
-          </button>
-        </SignInButton>
-      </Unauthenticated>
+      <SignInSlot className="min-h-12 rounded-xl bg-ink px-6 font-medium text-white hover:bg-ink-2">Sign in to lend or borrow</SignInSlot>
       <Authenticated>
         <Link
           href="/tools"
@@ -138,11 +132,7 @@ function Hero() {
     <section className="flex min-h-svh flex-col">
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
         <Logo />
-        <Unauthenticated>
-          <SignInButton mode="modal" forceRedirectUrl="/tools">
-            <button className="min-h-11 rounded-xl px-4 text-sm font-medium hover:bg-stone-100">Sign in</button>
-          </SignInButton>
-        </Unauthenticated>
+        <SignInSlot className="min-h-11 rounded-xl px-4 text-sm font-medium hover:bg-stone-100">Sign in</SignInSlot>
         <Authenticated>
           <Link href="/tools" className="btn flex min-h-11 items-center rounded-xl px-4 text-sm font-medium hover:bg-stone-100">
             Open the board
@@ -292,13 +282,7 @@ function Close() {
           The ladder you need is <span className="text-mint">probably three doors down.</span>
         </p>
         <div className="mt-10">
-          <Unauthenticated>
-            <SignInButton mode="modal" forceRedirectUrl="/tools">
-              <button className="min-h-12 rounded-xl bg-mint px-6 font-medium text-ink hover:bg-white">
-                Sign in to lend or borrow
-              </button>
-            </SignInButton>
-          </Unauthenticated>
+          <SignInSlot className="min-h-12 rounded-xl bg-mint px-6 font-medium text-ink hover:bg-white">Sign in to lend or borrow</SignInSlot>
           <Authenticated>
             <Link
               href="/tools"
